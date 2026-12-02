@@ -172,6 +172,97 @@ async function handleContent(request, env, ctx, pathname) {
   }
 }
 
+/* ---------- Version history: GET /api/changelog/<slug> and /api/changelog/<slug>/<version> ----------
+   Each project can have a changelog container in Azure Blob storage holding files named
+   CHANGELOG-v<major>-<minor>-<patch>.md (for example CHANGELOG-v1-5-20.md). The container's address comes
+   from the project's saved content (changelogUrl, set in the admin app), NOT from the visitor, so the browser can
+   never make this Worker fetch an address of its own choosing. The address must also be an https:// container on
+   *.blob.core.windows.net, otherwise it is ignored.
+
+   /api/changelog/<slug>            -> { project: { title }, versions: [{ version: "1.5.20", key: "1-5-20" }, ...] }, newest first
+   /api/changelog/<slug>/<1-5-20>   -> { version: "1.5.20", markdown: "..." }
+   The container must allow public listing ("Container" access level). Only files whose names match the pattern are used. */
+const CHANGELOG_PATH = /^\/api\/changelog\/([A-Za-z0-9_-]{1,80})(?:\/(\d{1,4}-\d{1,4}-\d{1,4}))?$/;
+const CHANGELOG_FILE = /^CHANGELOG-v(\d{1,4})-(\d{1,4})-(\d{1,4})\.md$/;
+const MAX_CHANGELOG_VERSIONS = 200;
+const MAX_CHANGELOG_CHARS = 200000;
+
+// Returns the container address as a URL object, or null when it is not an https blob container address
+function changelogContainer(value) {
+  let url;
+  try { url = new URL(String(value || '')); } catch { return null; }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+  if (!/^[a-z0-9]{3,24}\.blob\.core\.windows\.net$/.test(url.hostname)) return null;
+  if (!/^\/[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\/?$/.test(url.pathname)) return null;   // exactly one path part: the container
+  url.hash = '';
+  return url;
+}
+
+// Builds a address inside the container (keeps any ?query the container address came with)
+function containerAddress(container, name = '', params = {}) {
+  const url = new URL(container.toString());
+  url.pathname = url.pathname.replace(/\/$/, '') + (name ? `/${name}` : '');
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  return url.toString();
+}
+
+const storageFetch = (url, accept) => fetch(url, {
+  headers: { Accept: accept },
+  signal: AbortSignal.timeout(8000),
+  cf: { cacheTtl: FRESH_SECONDS, cacheEverything: true }   // Cloudflare keeps the answer for a minute
+});
+
+async function handleChangelog(request, env, match) {
+  if (request.method !== 'GET') return json({ ok: false, error: 'Method not allowed' }, 405, { Allow: 'GET' });
+  if (!env.SNAPSHOT_BASE) return json({ ok: false, error: 'Content is not configured' }, 503);
+
+  const [, slug, versionKey] = match;
+  const cacheHeaders = { 'Cache-Control': `public, max-age=${FRESH_SECONDS}` };
+
+  try {
+    // 1. The project's saved content tells us where its changelog container is
+    const projectRes = await storageFetch(`${env.SNAPSHOT_BASE}/project-${slug}.json`, 'application/json');
+    if (projectRes.status === 404 || projectRes.status === 403) return json({ ok: false, error: 'Not found' }, 404);
+    if (!projectRes.ok) throw new Error(`Storage answered ${projectRes.status}`);
+    const project = await projectRes.json();
+
+    const container = changelogContainer(project.changelogUrl);
+    if (!container) return json({ ok: false, error: 'No version history for this project' }, 404);
+
+    // 2a. One version: return the text of that file
+    if (versionKey) {
+      const fileRes = await storageFetch(containerAddress(container, `CHANGELOG-v${versionKey}.md`), 'text/markdown, text/plain');
+      if (fileRes.status === 404 || fileRes.status === 403) return json({ ok: false, error: 'Not found' }, 404);
+      if (!fileRes.ok) throw new Error(`Storage answered ${fileRes.status}`);
+      const markdown = await fileRes.text();
+      if (markdown.length > MAX_CHANGELOG_CHARS) return json({ ok: false, error: 'That changelog is too large' }, 502);
+      return json({ version: versionKey.replace(/-/g, '.'), markdown }, 200, cacheHeaders);
+    }
+
+    // 2b. The list: ask the container which files it holds, keep the correctly named ones, newest first
+    const listRes = await storageFetch(containerAddress(container, '', { restype: 'container', comp: 'list', maxresults: '1000' }), 'application/xml');
+    if (listRes.status === 404 || listRes.status === 403) return json({ ok: false, error: 'No version history for this project' }, 404);
+    if (!listRes.ok) throw new Error(`Storage answered ${listRes.status}`);
+    const xml = await listRes.text();
+
+    const found = new Map();
+    for (const [, name] of xml.matchAll(/<Name>([^<]*)<\/Name>/g)) {
+      const m = CHANGELOG_FILE.exec(name);
+      if (m) found.set(`${m[1]}-${m[2]}-${m[3]}`, [Number(m[1]), Number(m[2]), Number(m[3])]);
+    }
+    const versions = [...found.entries()]
+      .sort(([, a], [, b]) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2])
+      .slice(0, MAX_CHANGELOG_VERSIONS)
+      .map(([key]) => ({ version: key.replace(/-/g, '.'), key }));
+
+    return json({ project: { title: String(project.title || '') }, versions }, 200, cacheHeaders);
+  } catch (err) {
+    console.error('Changelog failed:', err);
+    const reason = err.name === 'TimeoutError' ? 'timeout' : 'network';
+    return json({ ok: false, error: 'Version history is unavailable right now', reason }, 502);
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
@@ -185,6 +276,9 @@ export default {
     }
 
     if (CONTENT_PATH.test(pathname)) return handleContent(request, env, ctx, pathname);
+
+    const changelog = CHANGELOG_PATH.exec(pathname);
+    if (changelog) return handleChangelog(request, env, changelog);
 
     if (pathname.startsWith('/api/')) return json({ ok: false, error: 'Not found' }, 404);
 

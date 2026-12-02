@@ -197,16 +197,18 @@
     }
 
     const liveUrl = safeLink(project.liveSiteUrl);
-    const notesUrl = safeLink(project.designNotesUrl);
-    const actions = (liveUrl || notesUrl)
+    // Version history: an internal page of this site (changelog.html), shown only when the project has a
+    // changelogUrl (its changelog container). The page asks the Worker for the files, so the address is not used here.
+    const changelogUrl = safeLink(project.changelogUrl);
+    const actions = (liveUrl || changelogUrl)
       ? el('div', { class: 'project__actions' },
           liveUrl ? el('a', {
             class: 'btn btn--primary btn--external', href: liveUrl, target: '_blank',
             rel: 'noopener noreferrer', 'aria-label': 'Go to live site (opens in a new tab)', text: 'Go to live site'
           }) : null,
-          notesUrl ? el('a', {
-            class: 'btn btn--secondary btn--external', href: notesUrl, target: '_blank',
-            rel: 'noopener noreferrer', 'aria-label': 'See the design notes (opens in a new tab)', text: 'See the design notes'
+          changelogUrl ? el('a', {
+            class: 'btn btn--secondary', href: `changelog.html?project=${encodeURIComponent(project.slug)}`, target: '_blank',
+            rel: 'noopener', 'aria-label': 'See version history (opens in a new tab)', text: 'See version history'
           }) : null)
       : null;
 

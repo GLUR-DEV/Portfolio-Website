@@ -1,0 +1,132 @@
+/* ==========================================================
+   Version history page – CSS (loaded after indexstyles.css and projectsstyles.css, which hold the design
+   tokens, header, footer, lava lamp, back link and the page heading this page reuses)
+   Sections:
+   1. Page and status line   2. One version (collapsible)   3. Version text   4. Responsive and reduced motion
+   ========================================================== */
+
+/* ---------- 1. Page and status line ---------- */
+.changelog { padding-top: 16px; padding-bottom: 80px; }
+.changelog__status {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  color: var(--text-faint);
+}
+.changelog__status a { color: var(--green); }
+.changelog__status a:hover { color: var(--text); }
+.releases { display: grid; gap: 14px; max-width: 820px; }
+
+/* ---------- 2. One version: a <details> block, so it opens and closes with the keyboard too ---------- */
+.release {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  transition: border-color 0.2s ease;
+}
+.release:hover,
+.release[open] { border-color: var(--green); }
+
+.release__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 18px 22px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-md);
+}
+.release__summary::-webkit-details-marker { display: none; }
+.release__version { font-family: var(--font-mono); font-size: 18px; font-weight: 700; color: var(--text); }
+.release__date { font-family: var(--font-mono); font-size: 14px; color: var(--text-faint); }
+
+/* "Latest" pill, same shape as the technology tags */
+.release__badge {
+  padding: 2px 10px;
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--green);
+}
+
+/* Chevron on the right; turns over when the version is open */
+.release__chevron {
+  margin-left: auto;
+  color: var(--text-faint);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+.release__chevron::before {
+  content: "\25BE";
+  content: "\25BE" / "";            /* empty alt text so screen readers skip it */
+}
+.release[open] .release__chevron { transform: rotate(180deg); color: var(--green); }
+
+.release__body { padding: 18px 22px 24px; border-top: 1px solid var(--border); }
+.release__note { margin: 0; color: var(--text-faint); font-family: var(--font-mono); font-size: 14px; }
+
+/* ---------- 3. Version text (built by changelogscript.js from the Markdown) ---------- */
+/* Section headings (Added, Changed, Fixed, Removed...) look like the site's "// label" headings */
+.release__body h3,
+.release__body h4 {
+  margin: 26px 0 12px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-faint);
+}
+.release__body h3::before { content: "// "; }
+.release__body > :first-child { margin-top: 0; }
+
+.release__body p { margin: 0 0 12px; font-size: 16px; line-height: 1.6; color: var(--text-muted); }
+.release__body ul,
+.release__body ol { display: grid; gap: 10px; margin: 0 0 12px; }
+.release__body li { position: relative; font-size: 16px; line-height: 1.6; color: var(--text-muted); }
+
+/* Bullets use the site's single green accent */
+.release__body ul > li { padding-left: 20px; }
+.release__body ul > li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.7em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+}
+.release__body ol { padding-left: 22px; list-style: decimal; }
+.release__body ol > li::marker { font-family: var(--font-mono); color: var(--green); }
+
+.release__body strong { color: var(--text); font-weight: 700; }
+.release__body a { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+.release__body a:hover { color: var(--text); }
+.release__body code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-alt);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--text);
+}
+.release__body pre {
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  overflow-x: auto;                 /* long lines scroll inside the block, never the page */
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-deep);
+}
+.release__body pre code { padding: 0; background: none; font-size: 14px; line-height: 1.6; }
+
+/* ---------- 4. Responsive and reduced motion ---------- */
+@media (max-width: 600px) {
+  .release__summary { padding: 16px 18px; }
+  .release__body { padding: 16px 18px 20px; }
+  .release__version { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .release,
+  .release__chevron { transition: none; }
+}

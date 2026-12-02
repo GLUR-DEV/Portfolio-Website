@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- ============================================================
+       Version history page – HTML
+       Reached from the "See version history" button on a project page (changelog.html?project=<slug>).
+       changelogscript.js asks the Worker (/api/changelog/<slug>) for the project's CHANGELOG-vX-Y-Z.md files,
+       which live in that project's Azure Blob container, and shows them newest first: the newest open, the rest collapsed.
+       Shares indexstyles.css (design tokens, header, footer, lava lamp), projectsstyles.css (back link, page heading)
+       and indexscript.js (header and lava lamp) with the other pages. changelogstyles.css holds this page's own styles.
+       ============================================================ -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Version history | GLUR Solutions</title>
+  <meta name="description" content="The version history of a GLUR Solutions project.">
+
+  <link rel="icon" type="image/png" href="https://glurstorage.blob.core.windows.net/images/GSIcon32.png">
+
+  <!-- Fonts: Bricolage Grotesque (headings/body) and JetBrains Mono (code/labels) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Same JS-enabled marker and 6-second fallback as the other pages -->
+  <script>
+    document.documentElement.classList.add('js');
+    setTimeout(function () {
+      if (!document.documentElement.classList.contains('js-ready')) {
+        document.documentElement.classList.remove('js');
+      }
+    }, 6000);
+  </script>
+
+  <link rel="stylesheet" href="indexstyles.css">
+  <link rel="stylesheet" href="projectsstyles.css">
+  <link rel="stylesheet" href="changelogstyles.css">
+</head>
+<body>
+
+  <!-- Animated "lava lamp" background (drawn by indexscript.js, styled in indexstyles.css section 9c) -->
+  <div class="lava" aria-hidden="true">
+    <canvas class="lava__canvas lava__canvas--left"></canvas>
+    <canvas class="lava__canvas lava__canvas--right"></canvas>
+  </div>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- ===== HEADER: logo + main navigation (links point back to the home page) ===== -->
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="logo" href="index.html" aria-label="GLUR Solutions home">
+        <picture>
+          <source media="(max-width: 600px)" srcset="https://glurstorage.blob.core.windows.net/images/GSLogoMobile.png">
+          <img src="https://glurstorage.blob.core.windows.net/images/GSLogo.png" alt="GLUR Solutions" width="180" height="40">
+        </picture>
+      </a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="index.html#work">Work</a></li>
+          <li><a href="index.html#contact">Contact</a></li>
+          <li><a href="index.html#about">About</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- ===== BACK LINK (changelogscript.js points it at the project once it knows the project) ===== -->
+    <div class="crumb container">
+      <a class="back" id="changelog-back" href="index.html#work"><span aria-hidden="true">&larr;</span> Back to my work</a>
+    </div>
+
+    <section class="changelog container" aria-labelledby="changelog-title">
+      <div class="project__head">
+        <p class="hero__tagline" id="changelog-project">Project</p>
+        <h1 id="changelog-title">Version history</h1>
+        <p>What changed in each version, newest first.</p>
+      </div>
+
+      <!-- Status line (loading, nothing found, unavailable) and the list of versions, both filled in by changelogscript.js -->
+      <p class="changelog__status" id="changelog-status" role="status">Loading version history…</p>
+      <div class="releases" id="changelog-list"></div>
+      <noscript><p class="changelog__status">Version history needs JavaScript to load.</p></noscript>
+    </section>
+
+  </main>
+
+  <!-- ===== FOOTER: copyright and links ===== -->
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <p>
+        <span class="logo">
+          <img src="https://glurstorage.blob.core.windows.net/images/GSLogoMobile.png" alt="GLUR Solutions" width="120" height="26">
+        </span>
+        &nbsp;© 2026 · Built with Love by GLUR
+      </p>
+      <ul class="social">
+        <li><a href="https://github.com/GLUR-DEV" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/adam-lawrence-a4718b445/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+        <li><a href="mailto:glur.studios@gmail.com">glur.studios@gmail.com</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script src="indexscript.js" defer></script>
+  <script src="changelogscript.js" defer></script>
+
+</body>
+</html>

@@ -8,7 +8,7 @@ There is no framework and no build step. The `public/` folder is the site, and t
 
 - **Landing page** with an animated hero and floating code windows, skill pills that filter the project cards, a contact form, an About section and an animated lava-lamp background drawn on `<canvas>`.
 - **Motion that replays and respects you.** Project cards, skill pills and the contact section animate in each time they scroll into view, the hero plays once, and every animation is switched off for visitors who prefer reduced motion. See [Motion and interaction](#motion-and-interaction).
-- **One shared project page** (`projects.html?project=<slug>`) that shows whichever project the address names. Each project has a design-process slideshow, an improvements slideshow, feedback and "what improved" notes, a details panel (role, tools, timeframe) and two optional buttons: **Go to live site** and **See the design notes**.
+- **One shared project page** (`projects.html?project=<slug>`) that shows whichever project the address names. Each project has a design-process slideshow, an improvements slideshow, feedback and "what improved" notes, a details panel (role, tools, timeframe) and two optional buttons: **Go to live site** and **See version history**.
 - **Slideshows** that advance every 5 seconds with a countdown bar and pause button, plus arrows, stage buttons, arrow/Home/End keys, swipe, and an enlarged (lightbox) view.
 - **Contact form** that validates on the server, filters spam, saves every message to Cloudflare D1 and emails an alert.
 - **Content from a database** without a live API: pages read JSON snapshots written by the admin app, so visitors never touch the database.
@@ -33,6 +33,7 @@ flowchart LR
 | `/admin`, `/admin/*` (any capitalisation) | `src/adminProxy.js` | The ASP.NET admin app on Azure |
 | `POST /api/contact` | `handleContact` in `src/worker.js` | D1 database, then an email alert |
 | `GET /api/technologies`, `/api/projects`, `/api/projects/<slug>` | `handleContent` in `src/worker.js` | The saved JSON in Azure Blob storage, cached at the edge |
+| `GET /api/changelog/<slug>` and `/api/changelog/<slug>/<version>` | `handleChangelog` in `src/worker.js` | The project's changelog container in Azure Blob storage |
 | Any other `/api/*` | Worker | `404` |
 | Everything else | Static assets | Files in `public/` |
 
@@ -66,6 +67,7 @@ wrangler.toml            Worker, assets, D1, email and variable configuration
 - **Safe fallback.** If `/api` is slow (4 second timeout), down or not configured, the placeholder HTML already in the page is left as it is and the other scripts still load, so the site is never blank.
 - **No injected markup.** Database text is added with `textContent` and `setAttribute`, never as HTML. Image addresses must be `https://` or a plain path on the site, and the two project button addresses must be `https://`.
 - **Project addresses.** `projects.html?project=<slug>` shows one project. Old links such as `?project=one` map to `project-one`, and an unknown name shows "Project not found".
+- **Version history.** A project whose saved content names a changelog container shows a **See version history** button that opens `changelog.html?project=<slug>`. That page asks the Worker (`/api/changelog/<slug>`) for the project's changelog files, one per version.
 - **Images.** The header and footer logos (a smaller version on phones), the favicon and project screenshots are served from Azure Blob storage, not from this repository.
 - **Mobile project limit.** At 600px and narrower, at most 3 projects show at once, and the status line says so (for example "Showing the first 3 of 5 projects").
 - **Design.** Bricolage Grotesque for text and JetBrains Mono for labels and code. Tokens (colours, type, radii) are CSS variables at the top of `indexstyles.css`; the design uses one green accent and a sparing terracotta.
