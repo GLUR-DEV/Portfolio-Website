@@ -249,8 +249,10 @@
         <div class="contact__intro">
           <h2 class="label" id="contact-title">// Contact</h2>
           <p class="contact__lead">Have a project in mind, or want to work together? Send me a message.</p>
-          <ul class="social">
-            <li><a href="mailto:glur.studios@gmail.com">glur.studios@gmail.com</a></li>
+          <!-- At 900px and narrower indexscript.js moves this list under the form, and the email pill shows only
+               its envelope (the address stays readable to screen readers) -->
+          <ul class="social contact__links">
+            <li><a href="mailto:glur.studios@gmail.com" title="glur.studios@gmail.com"><span class="contact__email-text">glur.studios@gmail.com</span></a></li>
             <li><a href="https://github.com/GLUR-DEV" target="_blank" rel="noopener noreferrer">GitHub</a></li>
             <li><a href="https://www.linkedin.com/in/adam-lawrence-a4718b445/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
           </ul>

@@ -610,6 +610,19 @@
     );
   }
 
+  /* ---------- Contact links position ----------
+     At 900px and narrower the email, GitHub and LinkedIn pills move under the form; wider, they go back
+     under the intro line. They are moved (not just reordered in CSS) so keyboard order matches the screen. */
+  const contactLinks = document.querySelector('.contact__links');
+  if (contactLinks) {
+    const intro = contactLinks.closest('.contact__intro');
+    const grid = intro.parentElement;
+    const underFormQuery = window.matchMedia('(max-width: 900px)');
+    const placeLinks = () => (underFormQuery.matches ? grid : intro).append(contactLinks);
+    placeLinks();
+    underFormQuery.addEventListener('change', placeLinks);
+  }
+
   /* ---------- 4. Active nav link ----------
      Highlights the nav item for the section whose top has passed a line
      35% down the screen. Scroll-based rather than observer-based so the short

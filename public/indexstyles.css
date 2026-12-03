@@ -895,7 +895,32 @@ button.btn.btn--more { align-self: center; padding: 14px 28px; border: 1px solid
 
 /* The three contact links are stacked, one chip per line, so they can slide in one after another
    (section 9b). The chips keep their own hover style from .social a. To go back to a row, delete this rule. */
-.contact__intro .social { flex-direction: column; align-items: flex-start; gap: 12px; }
+.contact .contact__links { flex-direction: column; align-items: flex-start; gap: 12px; }
+
+/* 900px and narrower: the links sit under the form (moved there by indexscript.js) in one row of three
+   equal pills that never wraps. The email pill is just the envelope. */
+@media (max-width: 900px) {
+  .contact__intro .contact__lead { margin-bottom: 0; }
+  .contact .contact__links { flex-direction: row; flex-wrap: nowrap; align-items: stretch; gap: 10px; }
+  .contact__links li { flex: 1 1 0; min-width: 0; display: flex; }
+  .contact .contact__links a {
+    position: relative;
+    flex: 1;
+    justify-content: center;
+    min-height: 42px;
+    padding: 6px 4px;
+    font-size: clamp(12px, 3.7vw, 14px);
+    white-space: nowrap;
+  }
+  .contact__links a[href^="mailto:"]::before { width: 20px; height: 20px; }
+  .contact__email-text {            /* hidden from sight, still read out by screen readers */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 
 .contact__lead {
   margin: 0 0 28px;
@@ -1081,7 +1106,7 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
    press effects on the links and button keep working once an animation has ended. */
 .js .contact:not(.is-visible) .contact__intro .label,
 .js .contact:not(.is-visible) .contact__lead,
-.js .contact:not(.is-visible) .contact__intro .social li,
+.js .contact:not(.is-visible) .contact__links li,
 .js .contact:not(.is-visible) .contact-form,
 .js .contact:not(.is-visible) .contact-form > .field,
 .js .contact:not(.is-visible) .contact-form > .btn { opacity: 0; }
@@ -1093,19 +1118,25 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .js .contact.is-visible .contact-form > .btn {
   animation: contact-rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
-.js .contact.is-visible .contact__intro .social li {
+.js .contact.is-visible .contact__links li {
   animation: contact-slide 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 .js .contact.is-visible .contact__intro .label { animation-delay: 0s; }
 .js .contact.is-visible .contact__lead { animation-delay: 0.07s; }
-.js .contact.is-visible .contact__intro .social li:nth-child(1) { animation-delay: 0.14s; }
-.js .contact.is-visible .contact__intro .social li:nth-child(2) { animation-delay: 0.2s; }
-.js .contact.is-visible .contact__intro .social li:nth-child(3) { animation-delay: 0.26s; }
+.js .contact.is-visible .contact__links li:nth-child(1) { animation-delay: 0.14s; }
+.js .contact.is-visible .contact__links li:nth-child(2) { animation-delay: 0.2s; }
+.js .contact.is-visible .contact__links li:nth-child(3) { animation-delay: 0.26s; }
 .js .contact.is-visible .contact-form { animation-delay: 0.12s; }
 .js .contact.is-visible .contact-form > .field:nth-child(1) { animation-delay: 0.3s; }
 .js .contact.is-visible .contact-form > .field:nth-child(2) { animation-delay: 0.36s; }
 .js .contact.is-visible .contact-form > .field:nth-child(3) { animation-delay: 0.42s; }
 .js .contact.is-visible .contact-form > .btn { animation-delay: 0.52s; }
+/* Under the form (900px and narrower) the links come in last */
+@media (max-width: 900px) {
+  .js .contact.is-visible .contact__links li:nth-child(1) { animation-delay: 0.6s; }
+  .js .contact.is-visible .contact__links li:nth-child(2) { animation-delay: 0.66s; }
+  .js .contact.is-visible .contact__links li:nth-child(3) { animation-delay: 0.72s; }
+}
 @keyframes contact-rise {
   from { opacity: 0; transform: translateY(22px); }
 }
