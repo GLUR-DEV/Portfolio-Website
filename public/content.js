@@ -100,6 +100,22 @@
 
   /* ---------- Project page: one project, built from /api/projects/<slug> ---------- */
 
+  // Outline of a document, for the "See version history" button. It uses the btn__mail class so it tilts in
+  // exactly like the envelope on "Get in touch" (indexstyles.css, section 5).
+  const documentIcon = () => {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    const attrs = {
+      class: 'btn__mail', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2',
+      'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'aria-hidden': 'true', focusable: 'false'
+    };
+    Object.entries(attrs).forEach(([key, value]) => svg.setAttribute(key, value));
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6');
+    svg.append(path);
+    return svg;
+  };
+
   const arrow = (dir, symbol, label) =>
     el('button', { type: 'button', class: 'arrow', 'data-dir': dir, 'aria-label': label, text: symbol });
 
@@ -207,9 +223,9 @@
             rel: 'noopener noreferrer', 'aria-label': 'Go to live site (opens in a new tab)', text: 'Go to live site'
           }) : null,
           changelogUrl ? el('a', {
-            class: 'btn btn--secondary', href: `changelog.html?project=${encodeURIComponent(project.slug)}`, target: '_blank',
+            class: 'btn btn--secondary btn--mail', href: `changelog.html?project=${encodeURIComponent(project.slug)}`, target: '_blank',
             rel: 'noopener', 'aria-label': 'See version history (opens in a new tab)', text: 'See version history'
-          }) : null)
+          }, documentIcon()) : null)
       : null;
 
     return el('section', {

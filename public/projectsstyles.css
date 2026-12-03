@@ -50,10 +50,8 @@
 }
 /* Give the green button the same 1px border as the outline one so both are the same height */
 .project__actions .btn--primary { border: 1px solid transparent; }
-/* Version history is the quieter option: outline only, muted text */
-.project__actions .btn--secondary { color: var(--text-muted); }
-.project__actions .btn--secondary:hover,
-.project__actions .btn--secondary:focus-visible { color: var(--text); border-color: var(--green); }
+/* Version history is the outline button. Its look and animation (green fill from the left, document icon
+   tilting in) come from .btn--mail, shared with "Get in touch" (indexstyles.css, section 5). */
 
 .btn--external {
   display: inline-flex;
@@ -394,6 +392,72 @@ html.lb-open { overflow: hidden; }
   .next { padding-bottom: 48px; }
   .next .contact__lead { margin-bottom: 18px; }
 }
+
+/* ---------- 10. Mobile layout (900px and narrower, where the page is one column) ---------- */
+@media (max-width: 900px) {
+  /* Buttons: always side by side in one full-width row under the tags (a lone button fills it) */
+  .project__actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
+  .project__actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 6px;
+    font-size: clamp(12px, 3.6vw, 15px);
+    white-space: nowrap;
+  }
+
+  /* Smaller slideshow description and stage pills */
+  .project .slide__caption p:last-child { font-size: 13px; line-height: 1.5; }
+  .project .steps { gap: 5px; }
+  .project .step { padding: 4px 9px; font-size: 11px; }
+
+  /* A card being swiped away must not make the page scroll sideways */
+  .project { overflow-x: clip; }
+}
+
+/* Layered deck: projectsscript.js (section 4) adds .is-deck at these widths. The slideshow and its text
+   card share one grid cell; the front one lies on top and the other peeks out to the right and below.
+   Without JavaScript the two cards simply stack as before. */
+.project__grid.is-deck .project__col > .slideshow,
+.project__grid.is-deck > .project__aside {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: stretch;                       /* both cards the same size, like a real deck */
+  min-width: 0;
+  margin: 0 12px 12px 0;                     /* room for the card peeking out behind */
+  background: #242826;                       /* solid: --surface is see-through here, which would show the card behind */
+  border: 1px solid rgba(127, 184, 150, 0.35);
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease;
+}
+.project__grid.is-deck .project__col > .slideshow { display: flex; flex-direction: column; }
+.project__grid.is-deck .slideshow__controls { margin-top: auto; }
+.project__grid.is-deck .is-front,
+.project__grid.is-deck .is-front * { touch-action: pan-y; }   /* sideways drags are ours, up and down still scrolls */
+.project__grid.is-deck .project__col > .is-front,
+.project__grid.is-deck > .is-front { z-index: 2; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); }
+.project__grid.is-deck .project__col > .is-back,
+.project__grid.is-deck > .is-back {
+  z-index: 1;
+  transform: translate(12px, 12px);
+  background: var(--surface-alt);
+  border-color: rgba(127, 184, 150, 0.7);
+  cursor: pointer;
+}
+.project__grid.is-deck .is-back > * { opacity: 0.25; }
+.project__grid.is-deck .is-dragging { transition: none !important; cursor: grabbing; }
+.project__grid.is-deck .is-nudge { animation: deck-nudge 0.9s ease 0.2s; }
+@keyframes deck-nudge { 35% { translate: -26px 0; rotate: -1.5deg; } 70% { translate: 6px 0; } }
+
+/* Dots and hint under the deck */
+.deck__nav { grid-column: 1; grid-row: 3; display: flex; flex-direction: column; align-items: center; margin-top: 4px; }
+.deck__nav[hidden] { display: none; }
+.deck__dots { display: flex; }
+.deck__dot { width: 32px; height: 28px; display: grid; place-items: center; padding: 0; background: none; border: 0; cursor: pointer; }
+.deck__dot::before { content: ""; width: 8px; height: 8px; border-radius: 999px; background: var(--border); transition: width 0.25s ease, background-color 0.25s ease; }
+.deck__dot[aria-current="true"]::before { width: 22px; background: var(--green); }
+.deck__hint { margin: 0; font-family: var(--font-mono); font-size: 12px; color: var(--green); }
 
 /* People who ask their device for less motion get no automatic movement: the script doesn't start
    it, and the bar and pause button are hidden. */
