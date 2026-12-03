@@ -57,6 +57,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.6em;
+}
+/* .btn--lift is the same hover, focus and press animation without the arrow ("Get in touch" at the bottom).
+   "Back to my work" beside it uses .btn--mail, like "See version history", just without an icon. */
+.btn--external,
+.btn--lift {
   transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.25s ease;
 }
 .btn--external::after {
@@ -66,10 +71,13 @@
   transition: transform 0.2s ease;
 }
 .btn--external:hover,
-.btn--external:focus-visible { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(127, 184, 150, 0.28); }
+.btn--external:focus-visible,
+.btn--lift:hover,
+.btn--lift:focus-visible { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(127, 184, 150, 0.28); }
 .btn--external:hover::after,
 .btn--external:focus-visible::after { transform: translate(3px, -3px); }
-.btn--external:active { transform: scale(0.97); }
+.btn--external:active,
+.btn--lift:active { transform: scale(0.97); }
 
 /* Slideshow wider than the side panel; the second row swaps sides for rhythm.
    Each row is a two-row grid: row 1 holds the heading above the slideshow, row 2 holds the slideshow

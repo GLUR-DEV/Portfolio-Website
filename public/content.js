@@ -72,7 +72,9 @@
       image.style.backgroundSize = 'cover';
       image.style.backgroundPosition = 'center';
     }
-    return el('article', { class: 'card' },
+    // The card shows 3 technologies, but the stack filter (indexscript.js, section 5) needs all of them
+    const allTechnologies = JSON.stringify(project.technologies.map(({ key, label }) => ({ key, label })));
+    return el('article', { class: 'card', 'data-technologies': allTechnologies },
       image,
       el('h3', {}, el('a', {
         class: 'card__link',

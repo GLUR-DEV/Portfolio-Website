@@ -662,13 +662,31 @@
 
   /* ---------- 5. Stack pill toggles and project filtering ----------
      Clicking a pill selects or unselects it; any number can be selected.
-     Filter rule: with nothing selected every project shows. Otherwise a project
-     shows if ANY of its tags (max 3, read from .card__tags) matches ANY selected pill. */
+     Filter rule: with nothing selected every project shows. Otherwise a project shows if ANY of its
+     technologies (all of them, not only the 3 on the card) matches ANY selected pill. A selected
+     technology that is not one of the card's 3 takes one of their places while it is selected. */
   const selectedStack = new Set();
   const status = document.querySelector('.work__status') || { textContent: '' };   // projects.html has no filter line
 
-  // The tag elements of a card (only the first 3 count)
+  // The tag elements of a card (3 places)
   const tagsOf = card => Array.from(card.querySelectorAll('.card__tags li')).slice(0, 3);
+
+  // Every technology of each card, read once before any tag is swapped. content.js lists them in
+  // data-technologies; the built-in placeholder cards only have their visible tags.
+  const technologies = new Map(Array.from(cards, card => [card, card.dataset.technologies
+    ? JSON.parse(card.dataset.technologies)
+    : tagsOf(card).map(tag => ({ key: tag.dataset.tech, label: tag.textContent }))]));
+
+  // What the card's places should show: its first technologies, with any selected ones from further down
+  // the list swapped into places not already holding a selected one (starting from the last place).
+  const placesFor = (all, count) => {
+    const places = all.slice(0, count);
+    const waiting = all.slice(count).filter(t => selectedStack.has(t.key));
+    const free = places.map((t, i) => (selectedStack.has(t.key) ? -1 : i)).filter(i => i >= 0);
+    const used = Math.min(free.length, waiting.length);
+    free.slice(free.length - used).forEach((place, i) => { places[place] = waiting[i]; });
+    return places;
+  };
 
   // At most 6 projects show from 900px wide (3 below), even if more match. Each press of "See more"
   // reveals 3 more (2 below 900px). Changing the filter, or crossing 900px, starts again from the first set.
@@ -687,20 +705,28 @@
     let shown = 0;     // cards actually displayed (matched, up to the limit)
     cards.forEach(card => {
       const tags = tagsOf(card);
+      const all = technologies.get(card);
       const matches = selectedStack.size === 0 ||
-        tags.some(tag => selectedStack.has(tag.dataset.tech));
+        all.some(t => selectedStack.has(t.key));
       if (matches) matched += 1;
       const visible = matches && shown < limit;
       card.hidden = !visible;                         // hidden cards drop out of the grid
       if (visible) shown += 1;
+      placesFor(all, tags.length).forEach((t, i) => {
+        tags[i].dataset.tech = t.key;
+        tags[i].textContent = t.label;
+      });
       tags.forEach(tag => tag.classList.toggle('is-match', selectedStack.has(tag.dataset.tech)));
 
       // The tags shown on hover (section 3b) copy the card's tags in the same order, so they light up
       // green only when the matching tag on the card is lit, i.e. its stack pill is selected
       const hoverTags = card.querySelectorAll('.card__takeover-tags li');
       tags.forEach((tag, i) => {
-        if (hoverTags[i]) hoverTags[i].classList.toggle('is-on', selectedStack.has(tag.dataset.tech));
+        if (!hoverTags[i]) return;
+        hoverTags[i].textContent = tag.textContent;
+        hoverTags[i].classList.toggle('is-on', selectedStack.has(tag.dataset.tech));
       });
+      if (visible) fitCard(card);   // a swapped-in label can be longer and wrap onto another line
     });
 
     // Status line: empty (hidden) unless filtering or limited, otherwise a count or a "none" message
