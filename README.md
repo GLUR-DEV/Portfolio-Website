@@ -69,7 +69,7 @@ wrangler.toml            Worker, assets, D1, email and variable configuration
 - **Project addresses.** `projects.html?project=<slug>` shows one project. Old links such as `?project=one` map to `project-one`, and an unknown name shows "Project not found".
 - **Version history.** A project whose saved content names a changelog container shows a **See version history** button that opens `changelog.html?project=<slug>`. That page asks the Worker (`/api/changelog/<slug>`) for the project's changelog files, one per version.
 - **Images.** The header and footer logos (a smaller version on phones), the favicon and project screenshots are served from Azure Blob storage, not from this repository.
-- **Mobile project limit.** At 600px and narrower, at most 3 projects show at once, and the status line says so (for example "Showing the first 3 of 5 projects").
+- **Project limit.** At most 6 projects show from 900px wide (3 below), even if more match. Each press of the **"See more"** button under the cards reveals 3 more (2 below 900px). Changing the filter, or crossing 900px, starts again from the first set, and the status line says so (for example "Showing the first 6 of 9 projects").
 - **Design.** Bricolage Grotesque for text and JetBrains Mono for labels and code. Tokens (colours, type, radii) are CSS variables at the top of `indexstyles.css`; the design uses one green accent and a sparing terracotta.
 
 ## Motion and interaction
@@ -144,6 +144,7 @@ Values live in `wrangler.toml`. Secrets are never committed.
 | `EMAIL` | Email binding | Sends alerts to one fixed address |
 | `ALERT_TO`, `ALERT_FROM` | Variables | Alert addresses (the sender must be on a Cloudflare-verified domain) |
 | `SNAPSHOT_BASE` | Variable | Blob container holding the JSON snapshots (needs public read, or the Worker must send a key) |
+| `SNAPSHOT_SAS` | Secret | SAS token with List permission for the snapshots container, used to build the project list. Set with `npx wrangler secret put SNAPSHOT_SAS` |
 | `API_ORIGIN` | Variable | Admin app address, used only to forward `/admin` |
 | `ADMIN_ORIGIN_SECRET` | Secret | Must match the admin app's `Admin__OriginSecret`. Set with `npx wrangler secret put ADMIN_ORIGIN_SECRET` |
 | `IP_SALT` | Secret (optional) | Salt for the hashed IP used by the rate limit |

@@ -7,7 +7,7 @@
    3c plays once only while the "See more" layout is active)
    3e. Hero entrance, line by line (plays once)
    4. Active nav link
-   5. Stack pill toggles, project filtering and the mobile project limit
+   5. Stack pill toggles, project filtering and the project limit ("See more")
    6. Contact form (sends the message to the server, which stores it in the D1 database)
    7. Lava lamp background (canvas metaballs)
    Everything respects "prefers-reduced-motion".
@@ -21,7 +21,7 @@
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- Scroll-in replay helper ----------
-     Used by the card, skill pill and contact entrances. inView(elements, onEnter, onLeave) calls
+     Used by the card, "See more" button, skill pill and contact entrances. inView(elements, onEnter, onLeave) calls
      onEnter([...]) with the elements that have just come into view (at least 20% showing; several can
      arrive together, in page order) and onLeave(element) once an element has left the screen completely.
      Because the entrance is switched off again on leaving, it plays again the next time the visitor
@@ -296,6 +296,15 @@
     }),
     card => card.classList.remove('is-visible')
   );
+  // The "See more" button under the cards rises in the same way (section 5 decides whether it shows at all)
+  const moreWrap = document.querySelector('.work__more');
+  if (moreWrap) {
+    inView(
+      [moreWrap],
+      () => moreWrap.classList.add('is-visible'),
+      () => moreWrap.classList.remove('is-visible')
+    );
+  }
 
   /* ---------- 3b. Cover takeover layer ----------
      Each card gets a decorative .card__takeover layer holding the full cover and a caption. The CSS
@@ -648,12 +657,19 @@
   // The tag elements of a card (only the first 3 count)
   const tagsOf = card => Array.from(card.querySelectorAll('.card__tags li')).slice(0, 3);
 
-  // On mobile (600px and narrower) at most 3 projects are shown, even if more match
-  const MOBILE_MAX_PROJECTS = 3;
-  const mobileQuery = window.matchMedia('(max-width: 600px)');
+  // At most 6 projects show from 900px wide (3 below), even if more match. Each press of "See more"
+  // reveals 3 more (2 below 900px). Changing the filter, or crossing 900px, starts again from the first set.
+  const wideCardsQuery = window.matchMedia('(min-width: 900px)');
+  const moreButton = moreWrap && moreWrap.querySelector('.btn--more');
+  let morePresses = 0;
+  const projectLimit = () => {
+    if (!moreButton) return Infinity;
+    const { first, step } = wideCardsQuery.matches ? { first: 6, step: 3 } : { first: 3, step: 2 };
+    return first + morePresses * step;
+  };
 
   const applyFilter = () => {
-    const limit = mobileQuery.matches ? MOBILE_MAX_PROJECTS : Infinity;
+    const limit = projectLimit();
     let matched = 0;   // cards that match the selected pills
     let shown = 0;     // cards actually displayed (matched, up to the limit)
     cards.forEach(card => {
@@ -678,16 +694,32 @@
     if (matched === 0) {
       status.textContent = 'No projects match the selected tags.';
     } else if (shown < matched) {
-      status.textContent = `Showing the first ${shown} of ${matched} projects`;   // mobile limit
+      status.textContent = `Showing the first ${shown} of ${matched} projects`;   // project limit
     } else if (selectedStack.size > 0) {
       status.textContent = `Showing ${shown} of ${cards.length} projects`;
     } else {
       status.textContent = '';
     }
+
+    if (moreWrap) moreWrap.hidden = shown >= matched;   // nothing left to reveal: the button goes
   };
 
-  applyFilter();                                      // apply the mobile limit on load
-  mobileQuery.addEventListener('change', applyFilter);   // and when the screen size crosses 600px
+  const restartLimit = () => { morePresses = 0; applyFilter(); };
+  applyFilter();                                         // apply the limit on load
+  wideCardsQuery.addEventListener('change', restartLimit);   // and when the screen size crosses 900px
+
+  if (moreButton) {
+    moreButton.addEventListener('click', event => {
+      const wasHidden = Array.from(cards).filter(card => card.hidden);
+      morePresses += 1;
+      applyFilter();
+      // Keyboard users: if the button has just disappeared, move to the first newly shown project
+      if (moreWrap.hidden && event.detail === 0) {
+        const next = wasHidden.find(card => !card.hidden);
+        next?.querySelector('.card__link')?.focus({ preventScroll: true });
+      }
+    });
+  }
 
   document.querySelectorAll('.pill:not(.pill--more)').forEach(pill => {
     pill.addEventListener('click', () => {
@@ -695,7 +727,7 @@
       pill.setAttribute('aria-pressed', String(isOn));   // drives the CSS and screen readers
       if (isOn) selectedStack.add(pill.dataset.tech);
       else selectedStack.delete(pill.dataset.tech);
-      applyFilter();
+      restartLimit();
     });
   });
 

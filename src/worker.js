@@ -123,18 +123,109 @@ const CONTENT_PATH = /^\/api\/(technologies|projects(\/[A-Za-z0-9_-]{1,80})?)$/;
 const FRESH_SECONDS = 60;
 const KEEP_SECONDS = 86400;
 
-// /api/technologies -> technologies.json, /api/projects -> projects.json, /api/projects/<slug> -> project-<slug>.json
+// /api/technologies -> technologies.json, /api/projects/<slug> -> project-<slug>.json
+// (/api/projects, the list, is built from the container listing instead: see buildProjectList)
 const snapshotFile = pathname => {
   if (pathname === '/api/technologies') return 'technologies.json';
-  if (pathname === '/api/projects') return 'projects.json';
   return `project-${pathname.slice('/api/projects/'.length)}.json`;
 };
 
-const contentResponse = (body, status = 200) =>
+// source (project list only) is sent as X-Project-Source: "listing" or "projects.json" (the fallback)
+const contentResponse = (body, source) =>
   new Response(body, {
-    status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${FRESH_SECONDS}` }
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': `public, max-age=${FRESH_SECONDS}`,
+      ...(source ? { 'X-Project-Source': source } : {})
+    }
   });
+
+const storageError = status => Object.assign(new Error(`Storage answered ${status}`), { reason: `storage-status-${status}` });
+
+// One saved file's text, or null when there is no saved copy for this name
+async function readSnapshot(env, file) {
+  const res = await fetch(`${env.SNAPSHOT_BASE}/${file}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(8000)
+  });
+  if (res.status === 404 || res.status === 403) return null;
+  if (!res.ok) throw storageError(res.status);
+  return res.text();
+}
+
+/* ---------- The project list: GET /api/projects ----------
+   The cards are whatever project-<slug>.json files are in the snapshots container: the Worker lists the
+   container, then reads each of those files. projects.json only decides the ORDER; a project file it does
+   not mention goes at the end (alphabetically by slug).
+   Listing needs permission, given by the SNAPSHOT_SAS secret: a SAS token for the snapshots container with
+   List (and, if you like, Read) permission. It is only ever used here and never sent to the browser. */
+const PROJECT_FILE = /^project-([A-Za-z0-9_-]{1,80})\.json$/;
+const MAX_PROJECTS = 40;     // a Worker request may only make a limited number of fetches (50 on the free plan)
+const MAX_LIST_PAGES = 3;
+
+async function listProjectSlugs(env) {
+  const sas = String(env.SNAPSHOT_SAS || '').trim().replace(/^\?/, '');
+  if (!sas) throw Object.assign(new Error('SNAPSHOT_SAS is not set'), { reason: 'list-not-configured' });
+
+  const slugs = [];
+  let marker = '';
+  for (let page = 0; page < MAX_LIST_PAGES; page++) {
+    const query = `restype=container&comp=list&prefix=project-${marker ? `&marker=${encodeURIComponent(marker)}` : ''}`;
+    const res = await storageFetch(`${env.SNAPSHOT_BASE}?${query}&${sas}`, 'application/xml');
+    if (!res.ok) throw storageError(res.status);
+    const xml = await res.text();
+    for (const [, name] of xml.matchAll(/<Name>([^<]*)<\/Name>/g)) {
+      const match = PROJECT_FILE.exec(name);
+      if (match) slugs.push(match[1]);
+    }
+    marker = /<NextMarker>([^<]+)<\/NextMarker>/.exec(xml)?.[1] || '';
+    if (!marker) break;
+  }
+  return slugs;
+}
+
+// The card fields of one project file, or null when the file has gone or can't be used
+async function readProjectCard(env, slug) {
+  const text = await readSnapshot(env, `project-${slug}.json`);
+  if (text === null) return null;
+  try {
+    const p = JSON.parse(text);
+    if (typeof p.title !== 'string' || !p.title) throw new Error('no title');
+    return {
+      slug,                                                     // from the file name, so the card's link always resolves
+      title: p.title,
+      shortDescription: p.shortDescription || '',
+      coverImagePath: p.coverImagePath || null,
+      coverAlt: p.coverAlt || null,
+      technologies: Array.isArray(p.technologies) ? p.technologies.filter(t => t && t.key && t.label) : []
+    };
+  } catch (err) {
+    console.error(`Skipping project-${slug}.json:`, err.message);   // one bad file doesn't hide the others
+    return null;
+  }
+}
+
+// The saved projects.json, as a list of slugs in the admin app's order
+async function projectOrder(env) {
+  const text = await readSnapshot(env, 'projects.json');
+  if (text === null) return [];
+  try {
+    return JSON.parse(text).map(p => p.slug);
+  } catch {
+    return [];
+  }
+}
+
+async function buildProjectList(env) {
+  const [slugs, order] = await Promise.all([listProjectSlugs(env), projectOrder(env)]);
+  const rank = slug => {
+    const i = order.indexOf(slug);
+    return i === -1 ? order.length : i;
+  };
+  slugs.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const cards = await Promise.all(slugs.slice(0, MAX_PROJECTS).map(slug => readProjectCard(env, slug)));
+  return JSON.stringify(cards.filter(Boolean));
+}
 
 async function handleContent(request, env, ctx, pathname) {
   if (request.method !== 'GET') return json({ ok: false, error: 'Method not allowed' }, 405, { Allow: 'GET' });
@@ -144,30 +235,35 @@ async function handleContent(request, env, ctx, pathname) {
   const cacheKey = new Request(new URL(pathname, request.url).toString(), { method: 'GET' });
   const cached = await cache.match(cacheKey);
   const ageSeconds = cached ? (Date.now() - Number(cached.headers.get('X-Cached-At') || 0)) / 1000 : Infinity;
-  if (cached && ageSeconds < FRESH_SECONDS) return contentResponse(await cached.text());
+  const isList = pathname === '/api/projects';
+  const fromCache = async () => contentResponse(await cached.text(), cached.headers.get('X-Project-Source'));
+  if (cached && ageSeconds < FRESH_SECONDS) return fromCache();
 
   try {
-    const origin = await fetch(`${env.SNAPSHOT_BASE}/${snapshotFile(pathname)}`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(8000)
-    });
-    if (origin.status === 404 || origin.status === 403) return json({ ok: false, error: 'Not found' }, 404);   // no saved copy for this name
-    if (!origin.ok) { const e = new Error(`Storage answered ${origin.status}`); e.reason = `storage-status-${origin.status}`; throw e; }
+    const body = isList ? await buildProjectList(env) : await readSnapshot(env, snapshotFile(pathname));
+    if (body === null) return json({ ok: false, error: 'Not found' }, 404);
 
-    const body = await origin.text();
+    const source = isList ? 'listing' : null;
     ctx.waitUntil(cache.put(cacheKey, new Response(body, {
       headers: {
         'Content-Type': 'application/json',
         'Cache-Control': `public, max-age=${KEEP_SECONDS}`,   // how long Cloudflare may keep it as the fallback copy
-        'X-Cached-At': String(Date.now())
+        'X-Cached-At': String(Date.now()),
+        ...(source ? { 'X-Project-Source': source } : {})
       }
     })));
-    return contentResponse(body);
+    return contentResponse(body, source);
   } catch (err) {
-    console.error('Content snapshot failed:', err);
-    if (cached) return contentResponse(await cached.text());   // serve the last good copy
-    // "reason" is only a short code (storage-status-500, timeout, network), never a message or address
+    // "reason" is only a short code (storage-status-500, timeout, network), never a message or address.
+    // The error itself is not logged for network failures, as it could contain the listing address and its token.
     const reason = err.reason || (err.name === 'TimeoutError' ? 'timeout' : 'network');
+    console.error('Content snapshot failed:', pathname, reason);
+    if (cached) return fromCache();   // serve the last good copy
+    // No good copy of the listing: show the admin app's projects.json rather than no projects at all
+    if (isList) {
+      const fallback = await readSnapshot(env, 'projects.json').catch(() => null);
+      if (fallback !== null) return contentResponse(fallback, 'projects.json');
+    }
     return json({ ok: false, error: 'Content is unavailable right now', reason }, 502);
   }
 }

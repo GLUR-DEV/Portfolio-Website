@@ -669,7 +669,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
 }
-@media (max-width: 900px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 899.98px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }   /* 900px and up: rows of 3 */
 @media (max-width: 600px) { .cards { grid-template-columns: 1fr; } }
 
 /* Filter status line, e.g. "Showing 2 of 3 projects" (hidden while empty) */
@@ -682,7 +682,14 @@ ul { margin: 0; padding: 0; list-style: none; }
 .work__status:empty { display: none; }
 
 
-/* Cards removed by the stack filter */
+/* "See more" under the cards (section 5 of indexscript.js). The colours come from .btn--primary and the
+   hover, focus and press-down animation from .btn--arrow (section 5), the same as "View my work". */
+.work__more { display: flex; justify-content: center; margin-top: 32px; }
+.work__more[hidden] { display: none; }
+button.btn.btn--more { align-self: center; padding: 14px 28px; border: 1px solid transparent; }   /* same size as "View my work" */
+.btn--more .btn__arrow svg { display: block; width: 18px; height: 18px; }
+
+/* Cards removed by the stack filter or beyond the project limit */
 .card[hidden] { display: none; }
 
 .card {
@@ -1047,6 +1054,10 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
 @keyframes rise {
   from { opacity: 0; transform: translateY(24px); }
 }
+
+/* "See more" rises in like the hero buttons ("translate" and "backwards" keep the hover and press effects) */
+.js .work__more:not(.is-visible) .btn--more { opacity: 0; }
+.js .work__more.is-visible .btn--more { animation: hero-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 
 /* Scroll-in replay: indexscript.js adds .is-visible when a section comes into view and takes it off
    again once it has left the screen completely, so each of these entrances plays again every time the

@@ -228,6 +228,12 @@
         </article>
       </div>
 
+      <!-- "See more": shown by indexscript.js (section 5) only when there are more projects than fit the limit
+           (6 from 900px wide, 3 below). btn--arrow gives it the same hover animation as "View my work". -->
+      <div class="work__more" hidden>
+        <button type="button" class="btn btn--primary btn--arrow btn--more">See more<span class="btn__arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" focusable="false"><path d="m5 8 7 9 7-9"/></svg></span></button>
+      </div>
+
     </section>
 
     <!-- ===== CONTACT: intro, direct links and a message form =====
