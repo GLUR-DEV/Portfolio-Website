@@ -26,14 +26,14 @@ ALERT_FROM = "contact@glursolutions.com"
 # Where the saved JSON copy of the site content lives (written by the admin app on every save). The Worker reads
 # it server-side, so the database is never touched by visitors. Needs public read on the container, or change
 # the Worker to send a read key.
-SNAPSHOT_BASE = "https://glurstorage.blob.core.windows.net/snapshots"
+SNAPSHOT_BASE = "https://glurstudiosstorage.blob.core.windows.net/snapshots"
 
 # The project cards come from listing that container, which needs a SAS token with List permission.
 # It is a secret, so it is not written here: npx wrangler secret put SNAPSHOT_SAS
 
 # The hosted ASP.NET admin app. Only used to forward /admin (src/adminProxy.js); no content is fetched from it.
 # The matching secret is set with: npx wrangler secret put ADMIN_ORIGIN_SECRET
-API_ORIGIN = "https://glursolutions-dtc3addjc8ajcpd2.australiaeast-01.azurewebsites.net"
+API_ORIGIN = "https://glurstudios-admin.azurewebsites.net"
 
 [[send_email]]
 name = "EMAIL"
