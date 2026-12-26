@@ -1,11 +1,12 @@
 /* ==========================================================
    Projects page – CSS (loaded after indexstyles.css, which holds the design tokens,
-   header, footer, buttons, tags and the lava lamp)
+   header, footer, buttons, tags, cards and the lava lamp)
    Sections:
-   1. Back link               2. Project heading and off-site button   3. Project layout
+   1. Back link               2. Project heading and buttons      3. Cover, key facts and page parts
    4. Slideshow               5. Placeholder pictures
-   6. Side panel              7. Next steps        8. Enlarged picture
+   6. Problems and fixes      7. Next project and contact         8. Enlarged picture
    9. Responsive
+   changelog.html also uses sections 1 and 2.
    ========================================================== */
 
 /* ---------- 1. Back link ---------- */
@@ -24,30 +25,21 @@
 .back:hover span,
 .back:focus-visible span { transform: translateX(-4px); }
 
-/* ---------- 2. Project heading and 3. layout ----------
-   Only one .project is shown at a time (projectsscript.js sets [hidden] on the rest). */
-.project { padding-top: 16px; padding-bottom: 80px; }
+/* ---------- 2. Project heading and buttons ---------- */
+.project { padding-top: 16px; padding-bottom: 72px; }
 .project__head { max-width: 720px; margin-bottom: 32px; }
 .project__head .hero__tagline { margin-bottom: 12px; font-size: 14px; color: var(--terracotta); }
 .project__head h1 {
   margin: 0 0 14px;
-  font-size: clamp(34px, 5vw, 56px);
+  font-size: clamp(32px, 4vw, 50px);
   line-height: 1.08;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-.project__head p { margin: 0; font-size: 20px; line-height: 1.6; color: var(--text-muted); }
+.project__head p { margin: 0; font-size: 18px; line-height: 1.6; color: var(--text-muted); }
 .project__head .card__tags { margin-top: 18px; }
 
-/* "Check this project out" button: leaves the site, so it opens in a new tab and shows an arrow
-   that nudges up and to the right on hover or keyboard focus */
-.project__actions {
-  margin-top: 22px;
-  display: flex;
-  flex-wrap: wrap;          /* stacks neatly on narrow screens */
-  align-items: center;
-  gap: 12px;                /* the spacing between the buttons; change to taste */
-}
+.project__actions { margin-top: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 /* Give the green button the same 1px border as the outline one so both are the same height */
 .project__actions .btn--primary { border: 1px solid transparent; }
 /* Version history is the outline button. Its look and animation (green fill from the left, document icon
@@ -79,48 +71,63 @@
 .btn--external:active,
 .btn--lift:active { transform: scale(0.97); }
 
-/* Slideshow wider than the side panel; the second row swaps sides for rhythm.
-   Each row is a two-row grid: row 1 holds the heading above the slideshow, row 2 holds the slideshow
-   card and the side panel, so the panel's top edge lines up with the top of the slideshow card.
-   (.project__col is display: contents, so its heading and slideshow join the grid directly.) */
-.project__grid {
+/* ---------- 3. Cover, key facts and page parts ---------- */
+/* Title and buttons on the left, the finished product on the right */
+.project__top {
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  column-gap: 28px;
-  row-gap: 0;
-  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 48px;
+  align-items: center;
+  margin-bottom: 32px;
 }
-.project__grid--flip { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); }
-.project__col { display: contents; }
-.project__col > .mini-label,
-.project__col > .slideshow { grid-column: 1; }
-.project__col > .mini-label { grid-row: 1; }
-.project__col > .slideshow { grid-row: 2; }
-.project__aside { grid-column: 2; grid-row: 2; }
-.project__grid--flip .project__col > .mini-label,
-.project__grid--flip .project__col > .slideshow { grid-column: 2; }
-.project__grid--flip .project__aside { grid-column: 1; }
-.project__grid + .project__grid { margin-top: 40px; }
+.project__top .project__head { margin-bottom: 0; }
+.project__top .project__head:only-child { grid-column: 1 / -1; }
+.project__cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
 
-/* Larger headings above the slideshows (the smaller // labels inside the side panels stay small) */
-.project__col > .mini-label {
-  margin: 0 0 16px;
-  font-size: 22px;
-  color: var(--text-muted);
+/* Role, timeframe and tools in one strip */
+.facts {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 16px 56px;
+  margin: 0;
+  padding: 20px 28px;
+  background: var(--surface);
+  border-radius: var(--radius-md);
 }
+.facts dt { font-family: var(--font-mono); font-size: 13px; color: var(--text-faint); }
+.facts dd { margin: 2px 0 0; }
+
+.project__part { margin-top: 64px; }
+
+/* Loading shapes */
+.skeleton--text,
+.skeleton--cover { aspect-ratio: 16 / 10; }
+.skeleton--show { height: 480px; }
 
 /* ---------- 4. Slideshow ----------
-   Without JavaScript the slides simply stack as a list of pictures. projectsscript.js adds
-   .is-ready, which lines them up in a row and shows the controls. */
+   Each slide is a picture with its caption beside it. The arrows sit in the bottom corner under the caption
+   (positioned over the stage, so they stay still while the slides move), and the stage buttons run along
+   the bottom. projectsscript.js adds .is-ready, which lines the slides up in a row and shows the controls. */
 .slideshow {
+  --side: 36%;                                   /* width of the caption column */
   background: var(--surface);
   border-radius: var(--radius-md);
   overflow: hidden;
 }
+.slideshow__stage { position: relative; }
 .slideshow__viewport { position: relative; overflow: hidden; touch-action: pan-y; }   /* vertical scroll still works while swiping */
 .slideshow__viewport:focus-visible { outline-offset: -3px; }
-.slideshow__track { display: block; }
+.slide { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); align-items: start; }
 .slide + .slide { margin-top: 8px; }
 
 .slideshow.is-ready .slideshow__track {
@@ -130,69 +137,58 @@
 .slideshow.is-ready .slide { flex: 0 0 100%; min-width: 0; margin-top: 0; }
 .slideshow.is-ready .slide__image { cursor: zoom-in; }   /* click a picture to enlarge it */
 
-/* Pause and enlarge buttons over the top right of the picture (added by projectsscript.js) */
-.slideshow__tools { position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; gap: 8px; }
-.slideshow__tool {
-  width: 40px; height: 40px;
+/* Enlarge button over the top right of the picture (added by projectsscript.js) */
+.slideshow__enlarge {
+  position: absolute;
+  top: 12px;
+  right: calc(var(--side) + 12px);
+  z-index: 2;
+  width: 44px; height: 44px;
   display: grid; place-items: center;
-  background: rgba(20, 22, 21, 0.6);
+  background: rgba(20, 22, 21, 0.7);
   border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 50%;
   color: #fff;
   cursor: pointer;
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
-.slideshow__tool:hover,
-.slideshow__tool:focus-visible { background: var(--green); border-color: var(--green); color: var(--green-ink); }
-.slideshow__tool:active { transform: scale(0.92); }
-.slideshow__tool svg { display: block; }
-
-/* Thin bar along the bottom of the slide area that fills over 5 seconds, then the slideshow moves on.
-   The slideshow advances when this animation ends, so pausing it (play-state) pauses the slideshow.
-   Change --autoplay to change the delay. */
-.slideshow__progress {
-  --autoplay: 5s;
-  position: absolute;
-  left: 0; right: 0; bottom: 0;
-  height: 3px;
-  background: var(--green);
-  transform-origin: left center;
-  transform: scaleX(0);
-  animation: slideshow-progress var(--autoplay) linear forwards;
-}
-@keyframes slideshow-progress { to { transform: scaleX(1); } }
+.slideshow__enlarge:hover,
+.slideshow__enlarge:focus-visible { background: var(--green); border-color: var(--green); color: var(--green-ink); }
+.slideshow__enlarge:active { transform: scale(0.92); }
+.slideshow__enlarge svg { display: block; }
 
 .slide__image {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 10;
-  object-fit: cover;               /* for real <img> screenshots */
+  object-fit: contain;             /* never crops a diagram or screenshot */
   background-color: var(--surface-alt);
 }
-.slide__caption { padding: 20px 24px 8px; }
+.slide__caption { padding: 26px 28px 92px; }     /* the space at the bottom is for the arrows */
 .slide__stage {
   margin: 0 0 6px;
   font-family: var(--font-mono);
   font-size: 13px;
   color: var(--terracotta);
 }
-.slide__caption h3 { margin: 0 0 6px; font-size: 21px; }
+.slide__caption h3 { margin: 0 0 8px; font-size: 22px; line-height: 1.25; }
 .slide__caption p:last-child { margin: 0; color: var(--text-muted); }
 
-/* Controls: stage buttons on the left, arrows and counter on the right (they wrap on narrow screens) */
-.slideshow__controls {
+.slideshow__nav {
+  position: absolute;
+  right: 0; bottom: 0;
+  width: var(--side);
   display: none;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 14px 20px;
-  padding: 14px 20px 20px;
+  padding: 0 28px 22px;
 }
-.slideshow.is-ready .slideshow__controls { display: flex; }
+.slideshow.is-ready .slideshow__nav { display: flex; }
+.slideshow__count { margin: 0; text-align: center; font-family: var(--font-mono); font-size: 14px; color: var(--text-muted); }
 
-.steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }   /* <ol>, so reset the numbers */
+/* Stage buttons (an <ol>, so reset the numbers) */
+.steps { display: none; flex-wrap: wrap; gap: 8px; margin: 0; padding: 16px 20px; border-top: 1px solid var(--border); list-style: none; }
+.slideshow.is-ready .steps { display: flex; }
 .step {
   padding: 7px 12px;
   background: transparent;
@@ -211,8 +207,6 @@
   color: var(--green);
 }
 
-.slideshow__nav { display: flex; align-items: center; gap: 8px; margin-left: auto; }   /* stays on the right, even when it wraps under the stage buttons */
-.slideshow__count { margin: 0; min-width: 3.5em; text-align: center; font-family: var(--font-mono); font-size: 14px; color: var(--text-muted); }
 .arrow {
   width: 44px; height: 44px;                    /* comfortable touch target */
   display: grid; place-items: center;
@@ -230,9 +224,8 @@
 .arrow:active { transform: scale(0.92); }
 
 /* ---------- 5. Placeholder pictures ----------
-   A faux page layout drawn with gradients, getting more finished from stage 1 to the last stage
-   (--a is how solid the blocks look, --hl the headline colour; .ph--wf is the light wireframe). Replace each one with a real
-   <img class="slide__image"> screenshot; nothing else needs to change. */
+   Shown when a slide has no picture yet, or its file is missing: a faux page layout drawn with gradients
+   (--a is how solid the blocks look, --hl the headline colour; .ph--wf is the light wireframe). */
 .ph {
   --a: 0.05;
   --hl: rgba(255, 255, 255, 0.09);
@@ -272,34 +265,26 @@
   white-space: nowrap;
 }
 
-/* ---------- 6. Side panel ---------- */
-.project__aside {
-  padding: 24px;
-  background: var(--surface);
-  border-radius: var(--radius-md);
-}
-.mini-label {
-  margin: 0 0 14px;
-  font-family: var(--font-mono);
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-faint);
-}
-.aside__text { margin: 0 0 28px; color: var(--text-muted); }
-.improve { display: grid; gap: 14px; margin-bottom: 28px; }
-.improve li {
-  padding-left: 14px;
-  border-left: 2px solid var(--green);
-  color: var(--text-muted);
-}
-.improve strong { display: block; color: var(--text); }
-.facts { display: grid; gap: 12px; margin: 0; }
-.facts div { display: flex; justify-content: space-between; gap: 16px; }
-.facts dt { font-family: var(--font-mono); font-size: 13px; color: var(--text-faint); }
-.facts dd { margin: 0; text-align: right; color: var(--text-muted); }
+/* ---------- 6. Problems and fixes ----------
+   A note with a matching partner gets a full row (problem on the left, fix on the right). The others follow
+   two to a row. */
+.fixes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.fix { padding: 22px 26px; background: var(--surface); border-radius: var(--radius-md); }
+.fix h3 { margin: 0 0 12px; font-size: 19px; line-height: 1.3; }
+.fix--pair { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+.fix--wide,
+.fix--pair h3 { grid-column: 1 / -1; }
+.fix__part { padding-left: 14px; border-left: 2px solid var(--green); }
+.fix__part--problem { border-left-color: var(--terracotta); }
+.fix__label { margin: 0 0 2px; font-family: var(--font-mono); font-size: 13px; color: var(--green); }
+.fix__part--problem .fix__label { color: var(--terracotta); }
+.fix__text { margin: 0; color: var(--text-muted); }
+.fix__text::first-letter { text-transform: uppercase; }   /* some notes are written "from ... to ..." */
 
-/* ---------- 7. Next steps ---------- */
-.next { padding-bottom: 96px; }
+/* ---------- 7. Next project and contact ---------- */
+.next-project { padding-bottom: 80px; }
+.next { padding-bottom: 88px; }
+.next .heading { margin-bottom: 12px; }
 .next .contact__lead { margin-bottom: 24px; }
 
 /* ---------- 8. Enlarged picture ----------
@@ -347,64 +332,31 @@ html.lb-open { overflow: hidden; }
   cursor: zoom-out;
 }
 .lightbox__bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
-.lightbox .slide__caption { padding: 0; }
+.lightbox .slide__caption { max-width: 760px; padding: 0; }
 .lightbox__nav { display: flex; align-items: center; gap: 8px; flex: none; }
 .lightbox__close { position: absolute; top: 16px; right: 16px; z-index: 2; }
 
 /* ---------- 9. Responsive ---------- */
+/* Tablets and phones: one column, with nothing hidden */
 @media (max-width: 900px) {
-  .project__grid,
-  .project__grid--flip { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .project__col > .mini-label,
-  .project__col > .slideshow,
-  .project__aside,
-  .project__grid--flip .project__col > .mini-label,
-  .project__grid--flip .project__col > .slideshow,
-  .project__grid--flip .project__aside { grid-column: 1; grid-row: auto; }
-  .project__aside { margin-top: 20px; }
-
-  /* Once the side box stacks under the slideshow it gets a more compact look: smaller text, labels,
-     spacing and padding, but every line of information stays */
-  .project__aside { padding: 16px 18px; font-size: 14px; line-height: 1.45; }
-  .project__aside .mini-label { margin-bottom: 10px; font-size: 12px; }
-  .aside__text { margin-bottom: 16px; }
-  .improve { gap: 10px; margin-bottom: 18px; }
-  .improve li { padding-left: 12px; }
-  .facts { gap: 8px; }
-  .facts div { gap: 12px; }
-  .facts dt { font-size: 12px; }
+  .project__top { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-bottom: 24px; }
+  .slideshow { --side: 0%; }
+  .slide { grid-template-columns: minmax(0, 1fr); }
+  .slide__caption { padding: 20px 24px; }
+  .slideshow__nav { position: static; width: 100%; padding: 0 24px 18px; }
+  .skeleton--text { aspect-ratio: auto; height: 200px; }
 }
 
 @media (max-width: 600px) {
   .crumb { padding-top: 20px; }
-  .project { padding-top: 8px; padding-bottom: 32px; }
+  .project { padding-top: 8px; padding-bottom: 44px; }
   .project__head { margin-bottom: 20px; }
-  .project__head h1 { font-size: 32px; margin-bottom: 10px; }
-  .project__grid + .project__grid { margin-top: 24px; }
-  .project__head p { font-size: 15px; }
-  .project__head .card__tags { margin-top: 12px; }
-  .project__actions { margin-top: 16px; }
-  .project__col > .mini-label { font-size: 18px; margin-bottom: 12px; }
-  .project__aside { margin-top: 14px; }
-  .aside__text { margin-bottom: 14px; }
-  .lightbox { padding: 12px; }
-  .lightbox__bar { flex-direction: column; gap: 14px; }
-  .lightbox__panel { width: min(calc(100vw - 24px), calc((100vh - 230px) * 1.6)); }
-  .slide__caption { padding: 16px 18px 6px; }
-  .slide__caption h3 { font-size: 19px; }
-  .slideshow__controls { padding: 12px 18px 18px; gap: 12px; }
-  .slideshow__nav { width: 100%; justify-content: space-between; }   /* arrows at either edge, counter between */
-  .step { padding: 6px 12px; font-size: 12px; }
-  .project__aside { padding: 14px 16px; }
-  .improve { gap: 8px; margin-bottom: 14px; }
-  .next { padding-bottom: 48px; }
-  .next .contact__lead { margin-bottom: 18px; }
-}
+  .project__head p { font-size: 16px; }
+  .project__head .card__tags { margin-top: 14px; }
+  .project__part { margin-top: 44px; }
 
-/* ---------- 10. Mobile layout (900px and narrower, where the page is one column) ---------- */
-@media (max-width: 900px) {
-  /* Buttons: always side by side in one full-width row under the tags (a lone button fills it) */
-  .project__actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
+  /* Buttons: side by side in one full-width row (a lone button fills it) */
+  .project__actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
   .project__actions .btn {
     display: inline-flex;
     align-items: center;
@@ -414,62 +366,24 @@ html.lb-open { overflow: hidden; }
     white-space: nowrap;
   }
 
-  /* Smaller slideshow description and stage pills */
-  .project .slide__caption p:last-child { font-size: 13px; line-height: 1.5; }
-  .project .steps { gap: 5px; }
-  .project .step { padding: 4px 9px; font-size: 11px; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; padding: 18px 20px; }
+  .facts div:nth-child(3) { grid-column: 1 / -1; }
 
-  /* A card being swiped away must not make the page scroll sideways */
-  .project { overflow-x: clip; }
-}
+  .slide__caption { padding: 18px 20px; }
+  .slide__caption h3 { font-size: 19px; }
+  .slide__caption p:last-child { font-size: 15px; }
+  .slideshow__nav { padding: 0 20px 16px; }
+  .steps { padding: 14px 20px 18px; }
 
-/* Layered deck: projectsscript.js (section 4) adds .is-deck at these widths. The slideshow and its text
-   card share one grid cell; the front one lies on top and the other peeks out to the right and below.
-   Without JavaScript the two cards simply stack as before. */
-.project__grid.is-deck .project__col > .slideshow,
-.project__grid.is-deck > .project__aside {
-  grid-column: 1;
-  grid-row: 2;
-  align-self: stretch;                       /* both cards the same size, like a real deck */
-  min-width: 0;
-  margin: 0 12px 12px 0;                     /* room for the card peeking out behind */
-  background: #242826;                       /* solid: --surface is see-through here, which would show the card behind */
-  border: 1px solid rgba(127, 184, 150, 0.35);
-  user-select: none;
-  -webkit-user-select: none;
-  transition: transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease;
-}
-.project__grid.is-deck .project__col > .slideshow { display: flex; flex-direction: column; }
-.project__grid.is-deck .slideshow__controls { margin-top: auto; }
-.project__grid.is-deck .is-front,
-.project__grid.is-deck .is-front * { touch-action: pan-y; }   /* sideways drags are ours, up and down still scrolls */
-.project__grid.is-deck .project__col > .is-front,
-.project__grid.is-deck > .is-front { z-index: 2; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); }
-.project__grid.is-deck .project__col > .is-back,
-.project__grid.is-deck > .is-back {
-  z-index: 1;
-  transform: translate(12px, 12px);
-  background: var(--surface-alt);
-  border-color: rgba(127, 184, 150, 0.7);
-  cursor: pointer;
-}
-.project__grid.is-deck .is-back > * { opacity: 0.25; }
-.project__grid.is-deck .is-dragging { transition: none !important; cursor: grabbing; }
-.project__grid.is-deck .is-nudge { animation: deck-nudge 0.9s ease 0.2s; }
-@keyframes deck-nudge { 35% { translate: -26px 0; rotate: -1.5deg; } 70% { translate: 6px 0; } }
+  .fixes { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .fix { padding: 18px 20px; }
+  .fix--pair { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .fix--pair h3 { margin: 0; }
 
-/* Dots and hint under the deck */
-.deck__nav { grid-column: 1; grid-row: 3; display: flex; flex-direction: column; align-items: center; margin-top: 4px; }
-.deck__nav[hidden] { display: none; }
-.deck__dots { display: flex; }
-.deck__dot { width: 32px; height: 28px; display: grid; place-items: center; padding: 0; background: none; border: 0; cursor: pointer; }
-.deck__dot::before { content: ""; width: 8px; height: 8px; border-radius: 999px; background: var(--border); transition: width 0.25s ease, background-color 0.25s ease; }
-.deck__dot[aria-current="true"]::before { width: 22px; background: var(--green); }
-.deck__hint { margin: 0; font-family: var(--font-mono); font-size: 12px; color: var(--green); }
+  .next-project { padding-bottom: 48px; }
+  .next { padding-bottom: 48px; }
 
-/* People who ask their device for less motion get no automatic movement: the script doesn't start
-   it, and the bar and pause button are hidden. */
-@media (prefers-reduced-motion: reduce) {
-  .slideshow__progress,
-  .slideshow__play { display: none; }
+  .lightbox { padding: 12px; }
+  .lightbox__bar { flex-direction: column; gap: 14px; }
+  .lightbox__panel { width: min(calc(100vw - 24px), calc((100vh - 230px) * 1.6)); }
 }

@@ -2,10 +2,10 @@
    Portfolio landing page – JavaScript (motion)
    1. Sticky header state   2. Code typing effect (one window, below 800px)
    2b. Code stack from 800px: random spawn, dragging, glowing connectors
-   3. Work card reveal      3b. Card cover takeover layer      3c. Skill pill entrance and "See more"
-   3d. Contact entrance (3, 3c and 3d replay each time they scroll back into view, see inView;
-   3c plays once only while the "See more" layout is active)
-   3e. Hero entrance, line by line (plays once)
+   3. Work card reveal      3c. Skill pill entrance and "More"
+   3d. Contact entrance
+   3e. Hero entrance, line by line
+   (3 to 3e each play once per page load, see inView)
    4. Active nav link
    5. Stack pill toggles, project filtering and the project limit ("See more")
    6. Contact form (sends the message to the server, which stores it in the D1 database)
@@ -20,35 +20,22 @@
 
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ---------- Scroll-in replay helper ----------
-     Used by the card, "See more" button, skill pill and contact entrances. inView(elements, onEnter, onLeave) calls
-     onEnter([...]) with the elements that have just come into view (at least 20% showing; several can
-     arrive together, in page order) and onLeave(element) once an element has left the screen completely.
-     Because the entrance is switched off again on leaving, it plays again the next time the visitor
-     scrolls back to it. With reduced motion, or no IntersectionObserver, everything is shown straight
-     away and never hidden again. */
-  const inView = (elements, onEnter, onLeave) => {
+  /* ---------- Scroll-in helper ----------
+     Used by the card, "See more" button, skill pill, contact and hero entrances. inView(elements, onEnter)
+     calls onEnter([...]) once for each element, the first time at least 20% of it is showing (several can
+     arrive together, in page order). With reduced motion, or no IntersectionObserver, everything is shown
+     straight away. */
+  const inView = (elements, onEnter) => {
     const list = Array.from(elements);
     if (!list.length) return;
     if (reduceMotion || !('IntersectionObserver' in window)) { onEnter(list); return; }
-    const shown = new Set();
     const observer = new IntersectionObserver(entries => {
-      const entering = [];
-      entries.forEach(entry => {
-        const el = entry.target;
-        if (entry.intersectionRatio >= 0.2 && !shown.has(el)) {
-          shown.add(el);
-          entering.push(el);
-        } else if (entry.intersectionRatio === 0 && shown.has(el)) {
-          shown.delete(el);
-          onLeave(el);
-        }
-      });
-      if (entering.length) {
-        entering.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
-        onEnter(entering);
-      }
-    }, { threshold: [0, 0.2] });
+      const entering = entries.filter(entry => entry.intersectionRatio >= 0.2).map(entry => entry.target);
+      if (!entering.length) return;
+      entering.forEach(el => observer.unobserve(el));
+      entering.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
+      onEnter(entering);
+    }, { threshold: 0.2 });
     list.forEach(el => observer.observe(el));
   };
 
@@ -284,148 +271,27 @@
   }
 
   /* ---------- 3. Work card reveal ----------
-     Cards fade up when they scroll into view, and again each time they scroll back into view. Cards
-     that arrive together are staggered in page order: --i is the card's place in that group (0, 1, 2 ...),
-     so a card scrolling in on its own never waits behind the others. */
+     Cards fade up the first time they scroll into view. Cards that arrive together are staggered in page
+     order: --i is the card's place in that group (0, 1, 2 ...), so a card scrolling in on its own never
+     waits behind the others. */
   const cards = document.querySelectorAll('.card');
-  inView(
-    cards,
-    entering => entering.forEach((card, i) => {
-      card.style.setProperty('--i', i);
-      card.classList.add('is-visible');
-    }),
-    card => card.classList.remove('is-visible')
-  );
+  inView(cards, entering => entering.forEach((card, i) => {
+    card.style.setProperty('--i', i);
+    card.classList.add('is-visible');
+  }));
   // The "See more" button under the cards rises in the same way (section 5 decides whether it shows at all)
   const moreWrap = document.querySelector('.work__more');
-  if (moreWrap) {
-    inView(
-      [moreWrap],
-      () => moreWrap.classList.add('is-visible'),
-      () => moreWrap.classList.remove('is-visible')
-    );
-  }
+  if (moreWrap) inView([moreWrap], () => moreWrap.classList.add('is-visible'));
 
-  /* ---------- 3b. Cover takeover layer ----------
-     Each card gets a decorative .card__takeover layer holding the full cover and a caption. The CSS
-     (section 7, "Cover takeover") unfolds it over the card on hover. The cover is read from the
-     background-image content.js already set on .card__image, so nothing else needs to change. */
-  /* A card with little text is shorter than the hover layout needs: the unfolded cover, the title, the whole
-     description and the tags band all have to fit. fitCard raises the card's min-height to exactly what that
-     layout needs, so the band always sits below the bottom of the description. Cards that already have room
-     keep their natural height, and nothing is changed while a card is hidden by the filter. */
-  function fitCard(card) {
-    const body = card.querySelector('.card__takeover-body');
-    if (!body || !card.offsetWidth) return;
-    const gap = body.querySelector('.card__takeover-gap');
-    const title = body.querySelector('.card__takeover-title');
-    const desc = body.querySelector('.card__takeover-desc');
-    const foot = body.querySelector('.card__takeover-foot');
-    if (!gap || !title || !desc || !foot) return;
-    const px = (el, prop) => parseFloat(getComputedStyle(el)[prop]) || 0;
-    const need = gap.offsetHeight + px(gap, 'marginBottom')
-      + title.offsetHeight
-      + px(desc, 'marginTop') + desc.scrollHeight
-      + foot.offsetHeight
-      + px(body, 'paddingBottom')
-      + (card.offsetHeight - card.clientHeight);          // the card's own border
-    card.style.minHeight = Math.ceil(need) + 'px';
-  }
-
-  cards.forEach(card => {
-    const thumb = card.querySelector('.card__image');
-    const link = card.querySelector('.card__link');
-    if (!thumb || !link || card.querySelector('.card__takeover')) return;
-
-    const layer = document.createElement('div');
-    layer.className = 'card__takeover';
-    layer.setAttribute('aria-hidden', 'true');
-
-    const match = /url\(\s*["']?([^"')]+)["']?\s*\)/.exec(thumb.style.backgroundImage || '');
-    if (match) {
-      const img = document.createElement('img');
-      img.src = match[1];
-      img.alt = '';
-      img.decoding = 'async';
-      // The title is placed right under the unfolded cover, so the CSS needs the cover's real shape
-      const setRatio = () => {
-        if (img.naturalWidth && img.naturalHeight) layer.style.setProperty('--cover-ratio', img.naturalWidth / img.naturalHeight);
-        fitCard(card);                                    // the cover's shape decides how tall the spacer is
-      };
-      img.addEventListener('load', setRatio);
-      if (img.complete) setRatio();
-      layer.append(img);
-    } else {
-      layer.classList.add('card__takeover--empty');   // no cover yet: placeholder grey
-    }
-
-    // Text below the cover, copied from the card itself: a spacer as tall as the cover, then the title and
-    // the full description right under the image, then the tags with a "View" cue on the right, anchored
-    // to the bottom of the card. A tag is green only while its stack pill is selected (applyFilter,
-    // section 5, switches that on).
-    const body = document.createElement('div');
-    body.className = 'card__takeover-body';
-
-    const title = document.createElement('div');
-    title.className = 'card__takeover-title';
-    title.textContent = link.textContent;
-
-    const desc = document.createElement('div');
-    desc.className = 'card__takeover-desc';
-    desc.textContent = (card.querySelector('p:not(.card__cta)') || {}).textContent || '';
-
-    const tagList = document.createElement('ul');
-    tagList.className = 'card__takeover-tags';
-    Array.from(card.querySelectorAll('.card__tags li')).slice(0, 3).forEach(tag => {
-      const li = document.createElement('li');
-      li.textContent = tag.textContent;
-      tagList.append(li);
-    });
-
-    const cta = document.createElement('span');
-    cta.className = 'card__takeover-cta';
-    const arrow = document.createElement('span');
-    arrow.textContent = '\u2192';
-    cta.append('View ', arrow);
-
-    const foot = document.createElement('div');
-    foot.className = 'card__takeover-foot';
-    foot.append(tagList, cta);
-
-    const gap = document.createElement('div');
-    gap.className = 'card__takeover-gap';
-
-    body.append(gap, title, desc, foot);
-    layer.append(body);
-
-    card.append(layer);
-  });
-
-  // Fit every card now, again once the fonts have loaded (they change the text height), and whenever a
-  // card's width changes: a window resize, or the filter showing a card that was hidden.
-  cards.forEach(fitCard);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => cards.forEach(fitCard));
-  if ('ResizeObserver' in window) {
-    const widths = new WeakMap();
-    const watch = new ResizeObserver(entries => entries.forEach(e => {
-      const w = Math.round(e.contentRect.width);
-      if (widths.get(e.target) !== w) { widths.set(e.target, w); fitCard(e.target); }
-    }));
-    cards.forEach(card => watch.observe(card));
-  } else {
-    window.addEventListener('resize', () => cards.forEach(fitCard));
-  }
-
-  /* ---------- 3c. Skill pill entrance and "See more" ----------
-     The pills rise and fade in, staggered by position, each time the Stack section scrolls into view
-     (the CSS hides them only when JS is running).
-     When the pills would need three or more rows (narrow phones, or lots of skills), only two rows are
-     kept: the last pill of row 2 is replaced by a "See more" pill that reveals the rest below when pressed
-     (and "See less" hides them again). In that case the entrance plays once only and does not replay on
-     scroll. Pills are made slightly smaller on narrow screens, and also whenever 3 rows would be needed. */
+  /* ---------- 3c. Skill pill entrance and "More" ----------
+     The pills rise and fade in, staggered by position, when they first scroll into view (the CSS hides
+     them only when JS is running).
+     The filter keeps to one row: when the pills would need more, they are made slightly smaller, and if
+     that is not enough the last pill that fits is replaced by a "More" pill that shows the rest below when
+     pressed (and "Less" hides them again). */
   const pillList = document.querySelector('.pills');
   if (pillList) {
-    const MAX_ROWS = 2;
+    const MAX_ROWS = 1;
     const smallQuery = window.matchMedia('(max-width: 550px)');
     let expanded = false;
 
@@ -439,7 +305,7 @@
       if (more) {
         const btn = more.querySelector('button');
         btn.setAttribute('aria-expanded', String(expanded));
-        btn.textContent = expanded ? 'See less' : 'See more';
+        btn.textContent = expanded ? 'Less' : 'More';
       }
     };
 
@@ -450,7 +316,7 @@
       btn.type = 'button';
       btn.className = 'pill pill--more';           // not a skill filter: section 5 skips .pill--more
       btn.setAttribute('aria-expanded', 'false');
-      btn.textContent = 'See more';
+      btn.textContent = 'More';
       btn.addEventListener('click', () => { expanded = !expanded; showExpanded(li); });
       li.append(btn);
       return li;
@@ -463,17 +329,17 @@
       const items = skillItems();
       items.forEach(li => { li.classList.remove('is-extra'); li.style.removeProperty('--x'); });
 
-      // Smaller pills on narrow screens, or when the normal size would need 3 rows
+      // Smaller pills on narrow screens, or when the normal size would not fit
       if (smallQuery.matches || rowCount() > MAX_ROWS) pillList.classList.add('pills--small');
 
       if (rowCount() > MAX_ROWS) {
-        // Which pill starts row 3? Keep everything before it except the last pill of row 2, which the
-        // "See more" pill replaces. If "See more" itself is too wide for that slot, drop one more pill.
+        // Which pill is the first that doesn't fit? Keep everything before it except the last one, which the
+        // "More" pill replaces. If "More" itself is too wide for that slot, drop one more pill.
         const tops = Array.from(new Set(items.map(li => li.offsetTop))).sort((a, b) => a - b);
-        const firstOfRow3 = items.findIndex(li => li.offsetTop > tops[1]);
+        const firstOver = items.findIndex(li => li.offsetTop > tops[MAX_ROWS - 1]);
         const more = makeMore();
         pillList.classList.add('has-more');
-        for (let keep = firstOfRow3 - 1; keep >= 1; keep--) {
+        for (let keep = firstOver - 1; keep >= 1; keep--) {
           items.forEach((li, i) => li.classList.toggle('is-extra', i >= keep));
           items[keep - 1].after(more);
           if (rowCount() <= MAX_ROWS) break;
@@ -497,21 +363,13 @@
       window.addEventListener('resize', layoutPills);
     }
 
-    inView(
-      [pillList],
-      els => els.forEach(el => el.classList.add('is-visible')),
-      el => { if (!el.classList.contains('has-more')) el.classList.remove('is-visible'); }   // "See more" layout: play once only
-    );
+    inView([pillList], () => pillList.classList.add('is-visible'));
   }
 
   /* ---------- 3d. Contact entrance ----------
-     The label, intro line, links, form panel and fields play their entrance sequence (CSS section 9b)
-     each time the Contact section scrolls into view. */
-  inView(
-    document.querySelectorAll('.contact'),
-    els => els.forEach(el => el.classList.add('is-visible')),
-    el => el.classList.remove('is-visible')
-  );
+     The headings, intro line, links, form panel and fields play their entrance sequence (CSS section 9b)
+     when the Contact section first scrolls into view. */
+  inView(document.querySelectorAll('.contact'), els => els.forEach(el => el.classList.add('is-visible')));
 
   /* ---------- 3e. Hero entrance ----------
      The hero text rises and fades in one LINE at a time (CSS section 9b), once, when the hero first comes
@@ -603,11 +461,7 @@
       });
     });
 
-    inView(
-      [heroText],
-      els => els.forEach(el => el.classList.add('is-visible')),
-      () => {}                                   // plays once: scrolling back up does not replay it
-    );
+    inView([heroText], () => heroText.classList.add('is-visible'));
   }
 
   /* ---------- Contact links position ----------
@@ -625,11 +479,11 @@
 
   /* ---------- 4. Active nav link ----------
      Highlights the nav item for the section whose top has passed a line
-     35% down the screen. Scroll-based rather than observer-based so the short
-     Stack section still gets its turn. Nothing is highlighted while the hero is
-     in view, and the last section (About) stays lit once the page reaches the bottom. */
+     35% down the screen. Scroll-based rather than observer-based so a short
+     section still gets its turn. Nothing is highlighted while the hero is
+     in view, and the last section (Contact) stays lit once the page reaches the bottom. */
   const links = document.querySelectorAll('.nav a[href^="#"]');   // in-page links only (other pages' links are left alone)
-  const spySections = ['stack', 'work', 'contact', 'about']      // in page order
+  const spySections = ['work', 'about', 'contact']      // in page order
     .map(id => document.getElementById(id))
     .filter(Boolean);
   let spyQueued = false;
@@ -667,15 +521,13 @@
      technology that is not one of the card's 3 takes one of their places while it is selected. */
   const selectedStack = new Set();
   const status = document.querySelector('.work__status') || { textContent: '' };   // projects.html has no filter line
+  const clearButton = document.querySelector('.work__clear');
 
-  // The tag elements of a card (3 places)
-  const tagsOf = card => Array.from(card.querySelectorAll('.card__tags li')).slice(0, 3);
+  // The tag elements of a card (3 places, not counting the "+2" at the end)
+  const tagsOf = card => Array.from(card.querySelectorAll('.card__tags li[data-tech]'));
 
-  // Every technology of each card, read once before any tag is swapped. content.js lists them in
-  // data-technologies; the built-in placeholder cards only have their visible tags.
-  const technologies = new Map(Array.from(cards, card => [card, card.dataset.technologies
-    ? JSON.parse(card.dataset.technologies)
-    : tagsOf(card).map(tag => ({ key: tag.dataset.tech, label: tag.textContent }))]));
+  // Every technology of each card (content.js lists them in data-technologies)
+  const technologies = new Map(Array.from(cards, card => [card, JSON.parse(card.dataset.technologies)]));
 
   // What the card's places should show: its first technologies, with any selected ones from further down
   // the list swapped into places not already holding a selected one (starting from the last place).
@@ -688,15 +540,14 @@
     return places;
   };
 
-  // At most 6 projects show from 900px wide (3 below), even if more match. Each press of "See more"
-  // reveals 3 more (2 below 900px). Changing the filter, or crossing 900px, starts again from the first set.
+  // At most 5 projects show from 900px wide (3 below), even if more match: the wide first card plus full rows
+  // of two. Each press of "See more" reveals 2 more. Changing the filter, or crossing 900px, starts again.
   const wideCardsQuery = window.matchMedia('(min-width: 900px)');
   const moreButton = moreWrap && moreWrap.querySelector('.btn--more');
   let morePresses = 0;
   const projectLimit = () => {
     if (!moreButton) return Infinity;
-    const { first, step } = wideCardsQuery.matches ? { first: 6, step: 3 } : { first: 3, step: 2 };
-    return first + morePresses * step;
+    return (wideCardsQuery.matches ? 5 : 3) + morePresses * 2;
   };
 
   const applyFilter = () => {
@@ -717,20 +568,12 @@
         tags[i].textContent = t.label;
       });
       tags.forEach(tag => tag.classList.toggle('is-match', selectedStack.has(tag.dataset.tech)));
-
-      // The tags shown on hover (section 3b) copy the card's tags in the same order, so they light up
-      // green only when the matching tag on the card is lit, i.e. its stack pill is selected
-      const hoverTags = card.querySelectorAll('.card__takeover-tags li');
-      tags.forEach((tag, i) => {
-        if (!hoverTags[i]) return;
-        hoverTags[i].textContent = tag.textContent;
-        hoverTags[i].classList.toggle('is-on', selectedStack.has(tag.dataset.tech));
-      });
-      if (visible) fitCard(card);   // a swapped-in label can be longer and wrap onto another line
     });
 
     // Status line: empty (hidden) unless filtering or limited, otherwise a count or a "none" message
-    if (matched === 0) {
+    if (cards.length === 0) {
+      status.textContent = '';                                    // nothing loaded: the page already says so
+    } else if (matched === 0) {
       status.textContent = 'No projects match the selected tags.';
     } else if (shown < matched) {
       status.textContent = `Showing the first ${shown} of ${matched} projects`;   // project limit
@@ -740,6 +583,7 @@
       status.textContent = '';
     }
 
+    if (clearButton) clearButton.hidden = selectedStack.size === 0;
     if (moreWrap) moreWrap.hidden = shown >= matched;   // nothing left to reveal: the button goes
   };
 
@@ -769,6 +613,16 @@
       restartLimit();
     });
   });
+
+  if (clearButton) {
+    clearButton.addEventListener('click', () => {
+      selectedStack.clear();
+      document.querySelectorAll('.pill[aria-pressed="true"]').forEach(pill => pill.setAttribute('aria-pressed', 'false'));
+      restartLimit();
+      // The button has just disappeared, so keyboard users go back to the first pill
+      document.querySelector('.pill')?.focus({ preventScroll: true });
+    });
+  }
 
   /* ---------- 6. Contact form ----------
      On submit the form is sent as JSON to /api/contact (src/worker.js). The server filters out

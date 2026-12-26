@@ -9,7 +9,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GLUR Solutions</title>
-  <meta name="description" content="GLUR Solutions: C#, .NET and web development.">
+  <meta name="description" content="I design and build websites and web apps for New Zealand businesses.">
+
+  <!-- Link previews (LinkedIn, Facebook, messages) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GLUR Solutions">
+  <meta property="og:title" content="GLUR Solutions">
+  <meta property="og:description" content="I design and build websites and web apps for New Zealand businesses.">
+  <meta property="og:url" content="https://glursolutions.com/">
+  <meta property="og:image" content="https://glurstudiosstorage.blob.core.windows.net/images/GSProjectCard.png">
+  <meta name="twitter:card" content="summary_large_image">
 
   <link rel="icon" type="image/png" href="https://glurstudiosstorage.blob.core.windows.net/images/GSIcon32.png">
 
@@ -19,8 +28,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 
   <!-- Marks the page as JS-enabled so scroll-reveal styles only apply when indexscript.js can run.
-       Fallback: if indexscript.js hasn't started within 3s (failed load), the class is removed
-       so the cards are never left hidden. indexscript.js adds "js-ready" when it runs. -->
+       Fallback: if content.js hasn't started within 6s (failed load), the class is removed, which swaps the
+       loading shapes for a plain message. content.js adds "js-ready" when it runs. -->
   <script>
     document.documentElement.classList.add('js');
     setTimeout(function () {
@@ -60,9 +69,8 @@
       <nav aria-label="Main">
         <ul class="nav">
           <li><a href="#work">Work</a></li>
-          <li><a href="#stack">Skills</a></li>
-          <li><a href="#contact">Contact</a></li>
           <li><a href="#about">About</a></li>
+          <li><a href="#contact">Contact</a></li>
         </ul>
       </nav>
     </div>
@@ -74,7 +82,7 @@
     <section class="hero container" id="top">
       <div class="hero__text">
         <p class="hero__tagline">Web Development · C# · .NET</p>
-        <h1>I create digital solutions that drive REAL business results</h1>
+        <h1>I design and build websites and web apps for New Zealand businesses</h1>
         <p class="hero__summary">I create responsive, user-friendly websites and web applications to solve your business challenges.</p>
 
         <!-- Primary and secondary calls to action -->
@@ -98,7 +106,7 @@
            margin). Under 800px only the first window shows, under the hero text, with its code typed out. The
            windows never scroll sideways: the CSS (section 5) scales the text to fit and swaps window 1 to a
            shorter snippet when it is narrow. The whole stack is aria-hidden: it is decorative, and the same
-           skills are listed in the Stack section. -->
+           skills are listed as filters in the Work section. -->
       <div class="code-stack" aria-hidden="true">
 
         <!-- Window 1: C# (always shown) -->
@@ -146,94 +154,54 @@
       </div>
     </section>
 
-    <!-- ===== STACK: technology pills (toggle buttons; multiple can be selected) ===== -->
-    <section class="stack container" id="stack" aria-labelledby="stack-title">
-      <h2 class="label" id="stack-title">// Skills (Stack)</h2>
-      <ul class="pills">
-        <li><button type="button" class="pill" aria-pressed="false" data-tech="html-css-js">HTML / CSS / JS</button></li>
-        <li><button type="button" class="pill" aria-pressed="false" data-tech="csharp">C#</button></li>
-        <li><button type="button" class="pill" aria-pressed="false" data-tech="dotnet">.NET</button></li>
-        <li><button type="button" class="pill" aria-pressed="false" data-tech="sql">SQL</button></li>
-      </ul>
-    </section>
-
-    <!-- ===== WORK: project cards =====
-         Each card links to its project page (projects.html?project=...) and lists up to 3 tags. A tag's data-tech must match a stack pill's data-tech
-         (html-css-js, csharp, dotnet, sql). When pills are selected, only cards with at
-         least one matching tag are shown. The tags below are placeholders. -->
+    <!-- ===== WORK: skill filter and project cards =====
+         content.js fills the pills and cards from /api. The first project in the admin app's order becomes the
+         wide featured card. When pills are selected, only projects using at least one of those skills show. -->
     <section class="work container" id="work" aria-labelledby="work-title">
-      <h2 class="label" id="work-title">// My work</h2>
+      <p class="label" aria-hidden="true">// work</p>
+      <h2 class="heading" id="work-title">Selected projects</h2>
 
-      <!-- Filter status for screen readers and sighted users; empty (and hidden) when no filter is active -->
-      <p class="work__status" role="status"></p>
+      <ul class="pills" aria-label="Filter projects by skill"></ul>
 
-      <div class="cards">
-        <article class="card">
-          <div class="card__image" role="img" aria-label="[PROJECT ONE] screenshot"></div>
-          <h3><a class="card__link" href="projects.html?project=one">[PROJECT ONE]</a></h3>
-          <p>[Short description and tech used]</p>
-          <ul class="card__tags" aria-label="Technologies used">
-            <li data-tech="csharp">C#</li>
-            <li data-tech="dotnet">.NET</li>
-            <li data-tech="sql">SQL</li>
-          </ul>
-          <p class="card__cta" aria-hidden="true">View project <span>&rarr;</span></p>
-        </article>
-        <article class="card">
-          <div class="card__image" role="img" aria-label="[PROJECT TWO] screenshot"></div>
-          <h3><a class="card__link" href="projects.html?project=two">[PROJECT TWO]</a></h3>
-          <p>[Short description and tech used]</p>
-          <ul class="card__tags" aria-label="Technologies used">
-            <li data-tech="html-css-js">HTML / CSS / JS</li>
-            <li data-tech="csharp">C#</li>
-          </ul>
-          <p class="card__cta" aria-hidden="true">View project <span>&rarr;</span></p>
-        </article>
-        <article class="card">
-          <div class="card__image" role="img" aria-label="[PROJECT THREE] screenshot"></div>
-          <h3><a class="card__link" href="projects.html?project=three">[PROJECT THREE]</a></h3>
-          <p>[Short description and tech used]</p>
-          <ul class="card__tags" aria-label="Technologies used">
-            <li data-tech="dotnet">.NET</li>
-          </ul>
-          <p class="card__cta" aria-hidden="true">View project <span>&rarr;</span></p>
-        </article>
-        <article class="card">
-          <div class="card__image" role="img" aria-label="[PROJECT FOUR] screenshot"></div>
-          <h3><a class="card__link" href="projects.html?project=four">[PROJECT FOUR]</a></h3>
-          <p>[Short description and tech used]</p>
-          <ul class="card__tags" aria-label="Technologies used">
-            <li data-tech="sql">SQL</li>
-          </ul>
-          <p class="card__cta" aria-hidden="true">View project <span>&rarr;</span></p>
-        </article>
-        <article class="card">
-          <div class="card__image" role="img" aria-label="[PROJECT FIVE] screenshot"></div>
-          <h3><a class="card__link" href="projects.html?project=five">[PROJECT FIVE]</a></h3>
-          <p>[Short description and tech used]</p>
-          <ul class="card__tags" aria-label="Technologies used">
-            <li data-tech="html-css-js">HTML / CSS / JS</li>
-            <li data-tech="csharp">C#</li>
-          </ul>
-          <p class="card__cta" aria-hidden="true">View project <span>&rarr;</span></p>
-        </article>
-        <article class="card">
-          <div class="card__image" role="img" aria-label="[PROJECT SIX] screenshot"></div>
-          <h3><a class="card__link" href="projects.html?project=six">[PROJECT SIX]</a></h3>
-          <p>[Short description and tech used]</p>
-          <ul class="card__tags" aria-label="Technologies used">
-            <li data-tech="csharp">C#</li>
-          </ul>
-          <p class="card__cta" aria-hidden="true">View project <span>&rarr;</span></p>
-        </article>
+      <!-- Result count and Clear button; both empty or hidden when there is nothing to say (indexscript.js, section 5) -->
+      <div class="work__bar">
+        <p class="work__status" role="status"></p>
+        <button type="button" class="work__clear" hidden>Clear filter</button>
       </div>
 
+      <!-- Loading shapes, replaced by the real cards (or a "could not load" message) -->
+      <div class="cards">
+        <p class="visually-hidden">Loading projects…</p>
+        <div class="skeleton skeleton--featured" aria-hidden="true"></div>
+        <div class="skeleton skeleton--card" aria-hidden="true"></div>
+        <div class="skeleton skeleton--card" aria-hidden="true"></div>
+      </div>
+      <!-- Shown only when JavaScript is off or the scripts failed to load -->
+      <p class="load-fallback">Projects could not load. Please reload the page, or see my work on <a href="https://github.com/GLUR-DEV">GitHub</a>.</p>
+
       <!-- "See more": shown by indexscript.js (section 5) only when there are more projects than fit the limit
-           (6 from 900px wide, 3 below). btn--arrow gives it the same hover animation as "View my work". -->
+           (5 from 900px wide, 3 below). btn--arrow gives it the same hover animation as "View my work". -->
       <div class="work__more" hidden>
         <button type="button" class="btn btn--primary btn--arrow btn--more">See more<span class="btn__arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" focusable="false"><path d="m5 8 7 9 7-9"/></svg></span></button>
       </div>
+    </section>
 
+    <!-- ===== ABOUT: short bio beside a fact list ===== -->
+    <section class="about container" id="about" aria-labelledby="about-title">
+      <p class="label" aria-hidden="true">// about</p>
+      <h2 class="heading" id="about-title">About me</h2>
+      <div class="about__grid">
+        <div class="about__text">
+          <p>I design, build and run websites and web apps myself, from the first wireframe to the live site.</p>
+          <p>I like work that loads quickly, reads clearly and is easy to keep up to date, and I show how each project
+            got there: what went wrong, what I changed and why.</p>
+        </div>
+        <dl class="about__facts">
+          <div><dt>Focus</dt><dd>Websites and web apps with C#, .NET and JavaScript</dd></div>
+          <div><dt>Studying</dt><dd>Computer Science and Cyber Security, University of Waikato</dd></div>
+          <div><dt>Availability</dt><dd>Open to freelance projects and job opportunities</dd></div>
+        </dl>
+      </div>
     </section>
 
     <!-- ===== CONTACT: intro, direct links and a message form =====
@@ -247,8 +215,9 @@
         <!-- Left: heading, short pitch and direct links (the heading sits here so that, in the
              two-column layout, it lines up with the top of the form) -->
         <div class="contact__intro">
-          <h2 class="label" id="contact-title">// Contact</h2>
-          <p class="contact__lead">Have a project in mind, or want to work together? Send me a message.</p>
+          <p class="label" aria-hidden="true">// contact</p>
+          <h2 class="heading" id="contact-title">Tell me about your project</h2>
+          <p class="contact__lead">Let me know what you want to achieve, your rough timeframe, and the address of any site you already have.</p>
           <!-- At 900px and narrower indexscript.js moves this list under the form, and the email pill shows only
                its envelope (the address stays readable to screen readers) -->
           <ul class="social contact__links">
@@ -290,14 +259,6 @@
       </div>
     </section>
 
-    <!-- ===== ABOUT: short bio ===== -->
-    <section class="about container" id="about" aria-labelledby="about-title">
-      <h2 class="label" id="about-title">// About</h2>
-      <p>I am a passionate web developer with expertise in C#, .NET, and modern web technologies.
-        I enjoy creating efficient, scalable, and user-friendly applications that solve real-world problems for businesses and individuals.
-        I am currently studying Computer Science and Cyber Security at the University of Waikato.</p>
-    </section>
-
   </main>
 
   <!-- ===== FOOTER: copyright and links ===== -->
@@ -317,7 +278,7 @@
     </div>
   </footer>
 
-  <!-- Header scroll state, code typing effect, card reveal, active nav link, stack filter, contact form (spam-filtered, saved to D1 and emailed) and lava lamp -->
+  <!-- Content, header scroll state, code windows, card reveal, active nav link, skill filter, contact form (spam-filtered, saved to D1 and emailed) and lava lamp -->
   <script src="content.js" data-then="indexscript.js" defer></script>
 
 </body>

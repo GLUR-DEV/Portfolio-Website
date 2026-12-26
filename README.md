@@ -6,10 +6,11 @@ There is no framework and no build step. The `public/` folder is the site, and t
 
 ## What it does
 
-- **Landing page** with an animated hero and floating code windows, skill pills that filter the project cards, a contact form, an About section and an animated lava-lamp background drawn on `<canvas>`.
-- **Motion that replays and respects you.** Project cards, skill pills and the contact section animate in each time they scroll into view, the hero plays once, and every animation is switched off for visitors who prefer reduced motion. See [Motion and interaction](#motion-and-interaction).
-- **One shared project page** (`projects.html?project=<slug>`) that shows whichever project the address names. Each project has a design-process slideshow, an improvements slideshow, feedback and "what improved" notes, a details panel (role, tools, timeframe) and two optional buttons: **Go to live site** and **See version history**.
-- **Slideshows** that advance every 5 seconds with a countdown bar and pause button, plus arrows, stage buttons, arrow/Home/End keys, swipe, and an enlarged (lightbox) view.
+- **Landing page** with an animated hero and floating code windows, a featured project and project cards with a skill filter, an About section with a short fact list, a contact form and an animated lava-lamp background drawn on `<canvas>`.
+- **Motion that respects you.** The hero, project cards, skill pills and contact section each animate in once per page load, and every animation is switched off for visitors who prefer reduced motion. See [Motion and interaction](#motion-and-interaction).
+- **One shared project page** (`projects.html?project=<slug>`) that shows whichever project the address names: the finished cover beside the title, a strip of key facts (role, timeframe, tools), a design-process slideshow, an improvements slideshow, problems paired with their fixes, a link to the next project and two optional buttons: **Go to live site** and **See version history**.
+- **Link previews per project.** The Worker writes each project's title, description and cover into the page's `<head>`, so shared links show that project.
+- **Slideshows** that move only when the visitor moves them, with arrows, stage buttons, arrow/Home/End keys, swipe and an enlarged (lightbox) view.
 - **Contact form** that validates on the server, filters spam, saves every message to Cloudflare D1 and emails an alert.
 - **Content from a database** without a live API: pages read JSON snapshots written by the admin app, so visitors never touch the database.
 - **Accessible and responsive**: skip link, labelled landmarks, visible focus, `prefers-reduced-motion` handled in CSS and JS, decorative code windows hidden from assistive technology, and layouts that change at 1440px, 900px, 800px, 600px and 550px. Hover animations only run on devices that can really hover, so a tap on a phone never leaves one stuck on.
@@ -34,10 +35,11 @@ flowchart LR
 | `POST /api/contact` | `handleContact` in `src/worker.js` | D1 database, then an email alert |
 | `GET /api/technologies`, `/api/projects`, `/api/projects/<slug>` | `handleContent` in `src/worker.js` | The saved JSON in Azure Blob storage, cached at the edge |
 | `GET /api/changelog/<slug>` and `/api/changelog/<slug>/<version>` | `handleChangelog` in `src/worker.js` | The project's changelog container in Azure Blob storage |
+| `/projects`, `/projects.html` | `handleProjectPage` in `src/worker.js` | `public/projects.html`, with the project's link preview tags filled in |
 | Any other `/api/*` | Worker | `404` |
 | Everything else | Static assets | Files in `public/` |
 
-`wrangler.toml` lists `/api/*` and the admin paths in `run_worker_first`, so only those requests wake the Worker. Everything else is served straight from `public/`.
+`wrangler.toml` lists `/api/*`, the project page and the admin paths in `run_worker_first`, so only those requests wake the Worker. Everything else is served straight from `public/`.
 
 The admin app lives in its own repository: [GlurSolutions-DB-ASP.NET-Web-App](https://github.com/GLUR-DEV/GlurSolutions-DB-ASP.NET-Web-App). It writes `technologies.json`, `projects.json` and one `project-<slug>.json` per published project to Blob storage on every save.
 
@@ -46,14 +48,14 @@ The admin app lives in its own repository: [GlurSolutions-DB-ASP.NET-Web-App](ht
 ```
 public/                  The website (the only public folder)
   index.html             Landing page
-  projects.html          Shared project page (placeholder projects as a fallback)
+  projects.html          Shared project page (loading shapes, filled by content.js)
   content.js             Fetches content from /api and builds the cards, pills and project page
-  indexscript.js         Header, code windows, scroll-in animations, hero entrance, card hover layer, skill pills, nav highlight, skill filter, contact form, lava lamp
-  projectsscript.js      Project picker, slideshows, enlarged-picture view
+  indexscript.js         Header, code windows, scroll-in animations, hero entrance, skill pills, nav highlight, skill filter, contact form, lava lamp
+  projectsscript.js      Slideshows, enlarged-picture view
   indexstyles.css        Design tokens, shared styles and all landing page motion
   projectsstyles.css     Project page styles
 src/
-  worker.js              /api/contact, content proxy and request routing
+  worker.js              /api/contact, content proxy, link previews and request routing
   filters.js             Email validation, DNS check and spam scoring
   email.js               Alert email
   adminProxy.js          Forwards /admin to the ASP.NET app
@@ -64,31 +66,32 @@ wrangler.toml            Worker, assets, D1, email and variable configuration
 ## Front end
 
 - **Load order.** Both pages load only `content.js` (with a `data-then` list). It fetches the content, rebuilds the pills, cards or project section, and only then loads `indexscript.js` and `projectsscript.js`, so filters, slideshows and animations attach to the real content.
-- **Safe fallback.** If `/api` is slow (4 second timeout), down or not configured, the placeholder HTML already in the page is left as it is and the other scripts still load, so the site is never blank.
+- **Loading and failure.** Grey loading shapes show until the content arrives. If `/api` is slow (8 second timeout), down or not configured, they are replaced by a "could not load" message with a Retry button and the email address. With JavaScript off, a plain message shows instead. A picture whose file is missing shows a placeholder.
 - **No injected markup.** Database text is added with `textContent` and `setAttribute`, never as HTML. Image addresses must be `https://` or a plain path on the site, and the two project button addresses must be `https://`.
 - **Project addresses.** `projects.html?project=<slug>` shows one project. Old links such as `?project=one` map to `project-one`, and an unknown name shows "Project not found".
 - **Version history.** A project whose saved content names a changelog container shows a **See version history** button that opens `changelog.html?project=<slug>`. That page asks the Worker (`/api/changelog/<slug>`) for the project's changelog files, one per version.
-- **Card decks.** At 900px and narrower, a project's slideshow and its text card become a two-card deck: the slideshow starts on top, and swiping the front card sideways (or tapping the dots or the peeking edge) flips to the other card. On the slideshow, dragging the picture changes slides, while dragging the rest of the card flips the deck.
+- **Problems and fixes.** Feedback and Improved notes with the same heading (ignoring capitals) are shown side by side as Problem and Fix. A note without a partner gets its own box, so matching the headings in the admin app pairs them up.
+- **Next project.** Each project page ends with a card for the next project in the admin app's order, going back to the first after the last.
 - **Images.** The header and footer logos (a smaller version on phones), the favicon and project screenshots are served from Azure Blob storage, not from this repository.
-- **Project limit.** At most 6 projects show from 900px wide (3 below), even if more match. Each press of the **"See more"** button under the cards reveals 3 more (2 below 900px). Changing the filter, or crossing 900px, starts again from the first set, and the status line says so (for example "Showing the first 6 of 9 projects").
+- **Project limit.** The first project in the admin app's order is the wide featured card. At most 5 projects show from 900px wide (3 below), even if more match. Each press of the **"See more"** button reveals 2 more. Changing the filter, or crossing 900px, starts again from the first set, and the status line says so (for example "Showing the first 3 of 5 projects").
 - **Design.** Bricolage Grotesque for text and JetBrains Mono for labels and code. Tokens (colours, type, radii) are CSS variables at the top of `indexstyles.css`; the design uses one green accent and a sparing terracotta.
 
 ## Motion and interaction
 
 All of this lives in `indexscript.js` and `indexstyles.css` (the file headers list each section). Everything is skipped for `prefers-reduced-motion` visitors, who see the final state straight away, and the page works with JavaScript off because things are only hidden before they animate in while JS is running.
 
-- **Scroll-in replay.** One helper (`inView`) switches an entrance on when an element is at least 20% visible and off again once it has left the screen completely, so it plays again the next time the visitor scrolls back. Project cards, skill pills and the contact section use it, staggered by order. The hero entrance is separate and plays once.
+- **Scroll-in entrances.** One helper (`inView`) switches an entrance on the first time an element is at least 20% visible. Project cards, skill pills, the contact section and the hero use it, staggered by order, and each plays once per page load.
 - **Hero entrance.** The tagline, each line of the headline and summary, the two buttons and the social links rise in one after another in about 1.3s. The script measures where the headline and summary wrap at the current width and splits them into lines, re-splitting on resize or font load without replaying. The text itself is untouched, so screen readers still read it as one sentence.
 - **Hero buttons and social links.** "View my work" turns pale and slides in a down arrow. "Get in touch" fills green from the left and an envelope tilts in. The GitHub and LinkedIn chips (hero, contact and footer) fill green on hover. All of them press down slightly on click. Hover versions only run where a pointer can hover (`@media (hover: hover)`); on touch screens a tap shows just the press-down. Keyboard focus triggers the same animations. Under 1440px the "Get in touch" outline is green so it stands out against the lava lamp.
 - **Code windows.** Three decorative windows (C#, JavaScript, SQL), each with a title bar, file tab, language badge, line numbers and status bar.
-  - **800px and wider:** they float in the right-hand column and out into the free space to its right, as far as the window edge allows without touching the hero text, header or Skills heading. They spawn at slightly random spots on every load, can be dragged with mouse, pen or touch (kept inside the area), and are joined by glowing connector lines that sit underneath so they never cross the code. The entrance takes about 1.3s.
+  - **800px and wider:** they float in the right-hand column and out into the free space to its right, as far as the window edge allows without touching the hero text, header or Work heading. They spawn at slightly random spots on every load, can be dragged with mouse, pen or touch (kept inside the area), and are joined by glowing connector lines that sit underneath so they never cross the code. The entrance takes about 1.3s.
   - **Under 800px:** one C# window sits under the hero text with the same look, no dragging or connectors, and its code is typed out.
   - **Never scrolls sideways.** The window measures its own width (a container query on `.code-stack`) and scales its font to fit the longest line. When even the smallest comfortable size would not fit, window 1 swaps to a short 3-line snippet.
-  - The windows are `aria-hidden` and dragging is pointer-only, because they hold nothing that is not also in the Stack section.
-- **Project cards.** On hover or keyboard focus the cover unfolds from its 120px band to its full 16:10 size over the card, and the title, full description and tags with a "View" cue fade in below it. `indexscript.js` builds this layer for each card from the cover and text already on the card, so `content.js` needs no change. Nothing moves in the layout, and short cards get a minimum height that fits the unfolded layout.
+  - The windows are `aria-hidden` and dragging is pointer-only, because they hold nothing that is not also in the skill filter.
+- **Project cards.** Each card shows its whole 16:10 cover, up to three skill tags and a "+2" style count for the rest. On hover it lifts and gains a soft green edge.
 - **Skill pills.** They rise and fade in one after another. Hovering (with a mouse) opens a green dot and grows the pill slightly. A selected pill always shows the dot, and on touch screens the dot shows on selected pills only. Pills are a little smaller under 550px.
-  - **"See more".** If the pills would need 3 or more rows, two rows are kept and a "See more" pill takes the place of the last pill on row 2. Pressing it shows the rest below (and it becomes "See less"). It re-measures on resize, rotation and font load, and the entrance plays once only while this layout is active. It is a plain button, not a filter. A selected pill that is hidden behind it still filters the projects.
-  - **Filtering.** Selecting pills shows a card when any of the project's technologies matches a selected pill, not only the three tags shown on the card. A selected technology that is not one of those three takes one of the tag places while it stays selected.
+  - **"More".** The filter keeps to one row. If the pills don't fit, a "More" pill takes the place of the last one that does, and pressing it shows the rest below (it becomes "Less"). It re-measures on resize, rotation and font load. It is a plain button, not a filter. A selected pill that is hidden behind it still filters the projects.
+  - **Filtering.** Selecting pills shows a card when any of the project's technologies matches a selected pill, not only the three tags shown on the card. A selected technology that is not one of those three takes one of the tag places while it stays selected. **Clear filter** unselects everything. A skill that no published project uses gets no pill.
 - **Contact section.** The label, intro, links, form panel and each field play an entrance sequence when the section scrolls into view; at 900px and narrower the links move under the form and animate in last. While someone types, the panel gets a faint green edge, the active label turns green, the message label shows a live "0 / 5000" counter, and the send button lifts and slides in a paper plane, with a disabled state while sending.
 - **Lava lamp.** Canvas metaballs. On screens wider than 1440px two canvases fill the empty page margins. At 1440px and narrower, where the margins are too small, one full-page canvas sits behind the content, dimmed and darkened so text and panels keep their contrast.
 

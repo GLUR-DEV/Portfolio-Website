@@ -9,12 +9,15 @@
    2. Only then does it load indexscript.js and projectsscript.js (listed in this script tag's
       data-then attribute), because those scripts attach their behaviour (filtering, slideshows,
       card reveal) to whatever is on the page when they run.
-   3. If /api is slow, down or not set up, the HTML already in the page is left exactly as it is,
-      and the other scripts still load, so the site never ends up blank.
+   3. Until then the page shows grey loading shapes. If /api is slow, down or not set up they are replaced by
+      a short message with a Retry button, and the other scripts still load.
    All database text is added with textContent / setAttribute, never as HTML, so it cannot inject markup.
    ========================================================== */
 (() => {
-  const FETCH_TIMEOUT_MS = 4000;   // if /api hasn't answered by then, keep the HTML already in the page
+  // Tells the inline fallback in the page that the scripts loaded
+  document.documentElement.classList.add('js-ready');
+
+  const FETCH_TIMEOUT_MS = 8000;   // if /api hasn't answered by then, show the "could not load" message
   const THEN = (document.currentScript?.dataset.then || '').split(/\s+/).filter(Boolean);
 
   /* ---------- Helpers ---------- */
@@ -60,44 +63,70 @@
 
   /* ---------- Landing page: skill pills and project cards ---------- */
 
-  const card = project => {
-    const image = el('div', {
-      class: 'card__image',
-      role: 'img',
-      'aria-label': project.coverAlt || `${project.title} screenshot`
+  const MAX_CARD_TAGS = 3;
+
+  // A cover picture, or a plain grey block when there isn't one (or it fails to load)
+  const cover = (project, className, eager) => {
+    const label = project.coverAlt || `${project.title} screenshot`;
+    const blank = () => el('div', { class: `${className} is-empty`, role: 'img', 'aria-label': label });
+    const src = safeImage(project.coverImagePath);
+    if (!src) return blank();
+    const img = el('img', {
+      class: className, src, alt: label, width: 1600, height: 1000, decoding: 'async', loading: eager ? 'eager' : 'lazy'
     });
-    const cover = safeImage(project.coverImagePath);
-    if (cover) {
-      image.style.backgroundImage = `url("${cover}")`;
-      image.style.backgroundSize = 'cover';
-      image.style.backgroundPosition = 'center';
-    }
-    // The card shows 3 technologies, but the stack filter (indexscript.js, section 5) needs all of them
-    const allTechnologies = JSON.stringify(project.technologies.map(({ key, label }) => ({ key, label })));
-    return el('article', { class: 'card', 'data-technologies': allTechnologies },
-      image,
-      el('h3', {}, el('a', {
-        class: 'card__link',
-        href: `projects.html?project=${encodeURIComponent(project.slug)}`,
-        text: project.title
-      })),
-      el('p', { text: project.shortDescription }),
-      el('ul', { class: 'card__tags', 'aria-label': 'Technologies used' },
-        project.technologies.slice(0, 3).map(t => el('li', { 'data-tech': t.key, text: t.label }))),
-      el('p', { class: 'card__cta', 'aria-hidden': 'true' }, 'View project ', el('span', { text: '→' }))
+    img.addEventListener('error', () => img.replaceWith(blank()));
+    return img;
+  };
+
+  // featured: the wide card (first on the landing page, and "Next project" on a project page)
+  const card = (project, { featured = false, eager = false } = {}) => {
+    // The card shows 3 technologies, but the skill filter (indexscript.js, section 5) needs all of them
+    const all = project.technologies.map(({ key, label }) => ({ key, label }));
+    const extra = all.length - MAX_CARD_TAGS;
+    return el('article', { class: featured ? 'card card--featured' : 'card', 'data-technologies': JSON.stringify(all) },
+      cover(project, 'card__image', eager),
+      el('div', { class: 'card__body' },
+        el('h3', {}, el('a', {
+          class: 'card__link',
+          href: `projects.html?project=${encodeURIComponent(project.slug)}`,
+          text: project.title
+        })),
+        el('p', { text: project.shortDescription }),
+        el('div', { class: 'card__foot' },
+          el('ul', { class: 'card__tags', 'aria-label': 'Technologies used' },
+            all.slice(0, MAX_CARD_TAGS).map(t => el('li', { 'data-tech': t.key, text: t.label })),
+            extra > 0 ? el('li', { class: 'card__extra' },
+              el('span', { 'aria-hidden': 'true', text: `+${extra}` }),
+              el('span', { class: 'visually-hidden', text: `and ${extra} more` })) : null),
+          el('p', { class: 'card__cta', 'aria-hidden': 'true' }, 'View project ', el('span', { text: '→' }))))
     );
+  };
+
+  // "Could not load" message. Retry reloads the page, because the other scripts attach to its content only once.
+  const loadError = (tag, title) => {
+    const retry = el('button', { type: 'button', class: 'btn btn--primary', text: 'Retry' });
+    retry.addEventListener('click', () => window.location.reload());
+    return el('div', { class: 'load-error', role: 'alert' },
+      el(tag, { text: title }),
+      el('p', {}, 'Please try again in a moment, or email me at ',
+        el('a', { href: 'mailto:glur.studios@gmail.com', text: 'glur.studios@gmail.com' }), '.'),
+      retry);
   };
 
   const renderHome = async () => {
     const [technologies, projects] = await Promise.all([getJson('/technologies'), getJson('/projects')]);
     if (!Array.isArray(technologies) || !Array.isArray(projects)) throw new Error('Unexpected API response');
 
-    document.querySelector('.pills')?.replaceChildren(
-      ...technologies.map(t => el('li', {},
+    // A skill that no project uses would be a filter with no results, so it gets no pill
+    const used = new Set(projects.flatMap(p => p.technologies.map(t => t.key)));
+    document.querySelector('.pills').replaceChildren(
+      ...technologies.filter(t => used.has(t.key)).map(t => el('li', {},
         el('button', { type: 'button', class: 'pill', 'aria-pressed': 'false', 'data-tech': t.key, text: t.label }))));
 
     document.querySelector('.cards').replaceChildren(
-      ...(projects.length ? projects.map(card) : [el('p', { text: 'Projects are coming soon.' })]));
+      ...(projects.length
+        ? projects.map((p, i) => card(p, { featured: i === 0, eager: i === 0 }))
+        : [el('p', { text: 'Projects are coming soon.' })]));
   };
 
   /* ---------- Project page: one project, built from /api/projects/<slug> ---------- */
@@ -123,23 +152,28 @@
 
   // One picture: a real <img> when the project has one, otherwise the grey placeholder block
   const picture = (slide, index, isProcess) => {
-    const src = safeImage(slide.imagePath);
-    if (src) {
-      return el('img', { class: 'slide__image', src, alt: slide.imageAlt || '', loading: index === 0 ? 'eager' : 'lazy' });
-    }
-    const variant = isProcess && index === 0 ? 'wf' : String(2 + (index % 4));
-    return el('div', {
-      class: `slide__image ph ph--${variant}`,
+    const blank = () => el('div', {
+      class: `slide__image ph ph--${isProcess && index === 0 ? 'wf' : String(2 + (index % 4))}`,
       role: 'img',
       'aria-label': `Placeholder picture for ${slide.stageLabel}`
     }, el('span', { class: 'ph__label', text: 'Picture coming soon' }));
+    const src = safeImage(slide.imagePath);
+    if (!src) return blank();
+    // draggable=false: otherwise a sideways mouse drag picks the picture up instead of changing slides
+    const img = el('img', {
+      class: 'slide__image', src, alt: slide.imageAlt || '', draggable: 'false', loading: index === 0 ? 'eager' : 'lazy'
+    });
+    img.addEventListener('error', () => img.replaceWith(blank()));   // a missing file shows the placeholder too
+    return img;
   };
 
+  // The picture and its caption sit side by side; the arrows sit under the caption (projectsstyles.css, section 4)
   const slideshow = (show, ariaLabel, stepsLabel) => {
     const isProcess = show.kind === 'Process';
     const total = show.slides.length;
     return el('div', { class: 'slideshow', 'data-slideshow': true },
-      el('div', {
+      el('div', { class: 'slideshow__stage' },
+       el('div', {
         class: 'slideshow__viewport', tabindex: '0', role: 'region',
         'aria-roledescription': 'carousel', 'aria-label': ariaLabel
       },
@@ -153,26 +187,53 @@
               el('p', { class: 'slide__stage', text: slide.stageLabel }),
               el('h3', { text: slide.title }),
               el('p', { text: slide.caption })))))),
-      el('div', { class: 'slideshow__controls' },
-        el('ol', { class: 'steps', 'aria-label': stepsLabel },
-          show.slides.map((slide, i) => el('li', {},
-            el('button', {
-              type: 'button', class: 'step', 'data-slide': i,
-              'aria-current': i === 0 ? 'true' : null, text: slide.stageLabel
-            })))),
-        el('div', { class: 'slideshow__nav' },
+       el('div', { class: 'slideshow__nav' },
           arrow(-1, '←', 'Previous picture'),
           el('p', { class: 'slideshow__count', 'aria-live': 'polite', text: `1 / ${total}` }),
-          arrow(1, '→', 'Next picture'))));
+          arrow(1, '→', 'Next picture'))),
+      el('ol', { class: 'steps', 'aria-label': stepsLabel },
+        show.slides.map((slide, i) => el('li', {},
+          el('button', {
+            type: 'button', class: 'step', 'data-slide': i,
+            'aria-current': i === 0 ? 'true' : null, text: slide.stageLabel
+          })))));
   };
 
-  const noteList = notes => notes.length
-    ? el('ul', { class: 'improve' },
-        notes.map(n => el('li', {}, el('strong', { text: n.heading }), ` ${n.body}`)))
-    : null;
+  /* Feedback and Improved notes with the same heading (ignoring capitals and spaces) become one
+     problem-and-fix row. Notes without a partner follow, each in its own box. */
+  const problemsAndFixes = notes => {
+    const nameOf = note => note.heading.trim().toLowerCase();
+    const problems = notes.filter(n => n.kind === 'Feedback');
+    const fixes = notes.filter(n => n.kind === 'Improved');
+    if (!problems.length && !fixes.length) return null;
+
+    const spare = [...fixes];
+    const pairs = [];
+    const alone = [];
+    problems.forEach(problem => {
+      const i = spare.findIndex(fix => nameOf(fix) === nameOf(problem));
+      if (i === -1) alone.push(problem);
+      else pairs.push([problem, spare.splice(i, 1)[0]]);
+    });
+
+    const part = (note, label) => el('div', { class: `fix__part fix__part--${note.kind === 'Feedback' ? 'problem' : 'fix'}` },
+      el('p', { class: 'fix__label', text: label }),
+      el('p', { class: 'fix__text', text: note.body }));
+    const title = !fixes.length ? 'Feedback' : !problems.length ? 'What improved' : 'Problems and fixes';
+
+    return el('section', { class: 'project__part' },
+      el('p', { class: 'label', 'aria-hidden': 'true', text: '// feedback' }),
+      el('h2', { class: 'heading', text: title }),
+      el('ul', { class: 'fixes' },
+        pairs.map(([problem, fix]) => el('li', { class: 'fix fix--pair' },
+          el('h3', { text: problem.heading }), part(problem, 'Problem'), part(fix, 'Fix'))),
+        // An odd one out at the end takes the full row, so there is no gap beside it
+        [...alone, ...spare].map((note, i, all) => el('li', { class: i === all.length - 1 && i % 2 === 0 ? 'fix fix--wide' : 'fix' },
+          el('h3', { text: note.heading }), part(note, note.kind === 'Feedback' ? 'Problem' : 'Improvement')))));
+  };
 
   const facts = project => {
-    const rows = [['Role', project.role], ['Tools', project.tools], ['Timeframe', project.timeframe]]
+    const rows = [['Role', project.role], ['Timeframe', project.timeframe], ['Tools', project.tools]]
       .filter(([, value]) => value);
     return rows.length
       ? el('dl', { class: 'facts' }, rows.map(([term, value]) => el('div', {}, el('dt', { text: term }), el('dd', { text: value }))))
@@ -183,36 +244,13 @@
     const id = `project-${project.slug}`;
     const processShow = project.slideshows.find(s => s.kind === 'Process' && s.slides.length);
     const improveShow = project.slideshows.find(s => s.kind === 'Improvement' && s.slides.length);
-    const feedback = project.notes.filter(n => n.kind === 'Feedback');
-    const improved = project.notes.filter(n => n.kind === 'Improved');
 
-    const grids = [];
-    let detailsShown = false;
-
-    if (processShow) {
-      grids.push(el('div', { class: 'project__grid' },
-        el('div', { class: 'project__col' },
-          el('h2', { class: 'mini-label', text: `// ${processShow.heading}` }),
-          slideshow(processShow, `${project.title} design process`, 'Stages of the design process')),
-        el('aside', { class: 'project__aside', 'aria-label': `${project.title} details` },
-          feedback.length ? el('h2', { class: 'mini-label', text: '// Feedback' }) : null,
-          noteList(feedback),
-          el('h2', { class: 'mini-label', text: '// Details' }),
-          facts(project))));
-      detailsShown = true;
-    }
-
-    if (improveShow) {
-      grids.push(el('div', { class: 'project__grid project__grid--flip' },
-        el('div', { class: 'project__col' },
-          el('h2', { class: 'mini-label', text: `// ${improveShow.heading}` }),
-          slideshow(improveShow, `${project.title} improvements`, 'Versions of the project')),
-        el('aside', { class: 'project__aside', 'aria-label': `${project.title} improvements` },
-          improved.length ? el('h2', { class: 'mini-label', text: '// What improved' }) : null,
-          noteList(improved),
-          detailsShown ? null : el('h2', { class: 'mini-label', text: '// Details' }),
-          detailsShown ? null : facts(project))));
-    }
+    const showPart = (show, label, ariaLabel, stepsLabel) => show
+      ? el('section', { class: 'project__part' },
+          el('p', { class: 'label', 'aria-hidden': 'true', text: label }),
+          el('h2', { class: 'heading', text: show.heading }),
+          slideshow(show, ariaLabel, stepsLabel))
+      : null;
 
     const liveUrl = safeLink(project.liveSiteUrl);
     // Version history: an internal page of this site (changelog.html), shown only when the project has a
@@ -234,14 +272,29 @@
       class: 'project container', id, 'data-project': project.slug,
       'data-title': project.title, 'aria-labelledby': `${id}-title`
     },
-      el('div', { class: 'project__head' },
-        el('p', { class: 'hero__tagline', text: 'Project' }),
-        el('h1', { id: `${id}-title`, text: project.title }),
-        el('p', { text: project.summary || project.shortDescription }),
-        el('ul', { class: 'card__tags', 'aria-label': 'Technologies used' },
-          project.technologies.map(t => el('li', { 'data-tech': t.key, text: t.label }))),
-        actions),
-      ...grids);
+      el('div', { class: 'project__top' },
+        el('div', { class: 'project__head' },
+          el('p', { class: 'hero__tagline', text: 'Project' }),
+          el('h1', { id: `${id}-title`, text: project.title }),
+          el('p', { text: project.summary || project.shortDescription }),
+          el('ul', { class: 'card__tags', 'aria-label': 'Technologies used' },
+            project.technologies.map(t => el('li', { 'data-tech': t.key, text: t.label }))),
+          actions),
+        project.coverImagePath ? cover(project, 'project__cover', true) : null),
+      facts(project),
+      showPart(processShow, '// process', `${project.title} design process`, 'Stages of the design process'),
+      showPart(improveShow, '// improvements', `${project.title} improvements`, 'Versions of the project'),
+      problemsAndFixes(project.notes));
+  };
+
+  // The project after this one in the admin app's order, going back to the first after the last
+  const nextProject = (list, slug) => {
+    const i = Array.isArray(list) ? list.findIndex(p => p.slug === slug) : -1;
+    if (i === -1 || list.length < 2) return null;
+    return el('section', { class: 'next-project container', 'aria-labelledby': 'next-project-title' },
+      el('p', { class: 'label', 'aria-hidden': 'true', text: '// more work' }),
+      el('h2', { class: 'heading', id: 'next-project-title', text: 'Next project' }),
+      card(list[(i + 1) % list.length], { featured: true }));
   };
 
   const notFound = () => el('section', { class: 'project container', 'data-project': 'not-found', 'data-title': 'Project not found' },
@@ -250,8 +303,17 @@
       el('p', {}, 'That project does not exist (or is not published yet). ',
         el('a', { href: 'index.html#work', text: 'Back to my work' }), '.')));
 
+  // Puts sections where the loading shapes were, above the contact prompt
+  const showProject = (title, ...sections) => {
+    document.querySelectorAll('.project').forEach(section => section.remove());
+    document.querySelector('.next').before(...sections.filter(Boolean));
+    if (title) document.title = `${title} | GLUR Solutions`;
+  };
+
   const renderProject = async () => {
     const slug = new URLSearchParams(window.location.search).get('project');
+    // The list is only needed for "Next project" (and when no project is named), so a failure here is not fatal
+    const listRequest = getJson('/projects').catch(() => null);
     let project = null;
 
     if (slug) {
@@ -259,18 +321,14 @@
       // Old links used ?project=one; the database slug is project-one
       if (!project && !slug.startsWith('project-')) project = await getJson(`/projects/${encodeURIComponent(`project-${slug}`)}`);
     } else {
-      const list = await getJson('/projects');
+      const list = await listRequest;
       if (!Array.isArray(list)) throw new Error('Unexpected API response');
       if (list.length) project = await getJson(`/projects/${encodeURIComponent(list[0].slug)}`);
     }
 
-   // The API answered, so the built-in placeholder projects are replaced
-   document.querySelectorAll('.project').forEach(section => section.remove());
-   const main = document.getElementById('main');
-   const section = project ? projectSection(project) : notFound();
-   const next = main.querySelector('.next');   // the "// Next" call-to-action at the bottom
-   if (next) next.before(section);             // keep the project above it
-   else main.append(section);
+    if (!project) { showProject('Project not found', notFound()); return; }
+    const section = projectSection(project);            // built first, so bad data shows the error message instead
+    showProject(project.title, section, nextProject(await listRequest, project.slug));
   };
 
   /* ---------- Go: render, then load the scripts that attach behaviour ---------- */
@@ -278,16 +336,21 @@
   const loadScripts = list => list.reduce((chain, src) => chain.then(() => new Promise(done => {
     const script = document.createElement('script');
     script.src = src;
-    script.onload = script.onerror = done;
+    script.onload = done;
+    // Without indexscript.js nothing would reveal the cards, so switch the scroll-in styles off
+    script.onerror = () => { document.documentElement.classList.remove('js'); done(); };
     document.body.append(script);
   })), Promise.resolve());
 
   (async () => {
+    const cards = document.querySelector('.cards');
     try {
-      if (document.querySelector('.cards')) await renderHome();
-      else if (document.querySelector('.project')) await renderProject();
+      if (cards) await renderHome();
+      else await renderProject();
     } catch (err) {
-      console.warn('Showing the built-in content instead:', err.message);
+      console.warn('Content could not load:', err.message);
+      if (cards) cards.replaceChildren(loadError('h3', 'Projects could not load'));
+      else showProject('Project unavailable', el('section', { class: 'project container' }, loadError('h1', 'This project could not load')));
     }
     await loadScripts(THEN);
   })();

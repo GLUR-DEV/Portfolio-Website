@@ -2,7 +2,7 @@
    Portfolio landing page – CSS (Styles)
    Sections:
    1. Design tokens   2. Base   3. Layout helpers
-   4. Header          5. Hero   6. Stack
+   4. Header          5. Hero   6. Skill filter
    7. Work            7b. Contact  8. About  9. Footer
    9b. Motion (typing cursor, card reveal, skill pill entrance)
    9c. Lava lamp background (side margins on wide screens, full page below 1440px)
@@ -55,7 +55,7 @@
 /* ---------- 2. Base ---------- */
 /* Smooth anchor scrolling; scroll-margin keeps targets clear of the sticky header */
 html { scroll-behavior: smooth; }
-[id] { scroll-margin-top: 90px; }
+[id] { scroll-margin-top: 150px; }
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -87,14 +87,53 @@ ul { margin: 0; padding: 0; list-style: none; }
   padding-right: 32px;
 }
 
-/* Small monospace section labels, e.g. "// stack" */
+/* Section headings: a small code-style label (decorative) above a larger plain heading */
 .label {
-  margin: 0 0 16px;
+  margin: 0 0 6px;
   font-family: var(--font-mono);
-  font-size: 20px;
+  font-size: 14px;
   font-weight: 500;
-  color: var(--text-faint);
+  color: var(--terracotta);
 }
+.heading {
+  margin: 0 0 24px;
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Out of sight, still read out by screen readers */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Loading shapes, shown until content.js has the real content. Without working scripts (.js removed)
+   they give way to the plain .load-fallback message. */
+.skeleton {
+  background: var(--surface-alt);
+  border-radius: var(--radius-md);
+  animation: skeleton-pulse 1.4s ease-in-out infinite alternate;
+}
+@keyframes skeleton-pulse { from { opacity: 0.35; } to { opacity: 0.75; } }
+.skeleton--featured { grid-column: 1 / -1; height: 340px; }
+.skeleton--card { height: 420px; }
+html:not(.js) .skeleton { display: none; }
+.js .load-fallback { display: none; }
+.load-fallback a { color: var(--green); text-decoration: underline; }
+
+/* "Could not load" message with a Retry button (content.js) */
+.load-error { grid-column: 1 / -1; padding: 28px; background: var(--surface); border-radius: var(--radius-md); }
+.load-error h1,
+.load-error h3 { margin: 0 0 8px; font-size: 24px; line-height: 1.2; }
+.load-error p { margin: 0 0 20px; color: var(--text-muted); }
+.load-error a { color: var(--green); text-decoration: underline; }
 
 /* Hidden until focused: skip-to-content link */
 .skip-link {
@@ -168,8 +207,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
   gap: 56px;
   align-items: center;
-  padding-top: 72px;
-  padding-bottom: 64px;
+  padding-top: 40px;
+  padding-bottom: 56px;
 }
 
 /* Two equal columns (text and code windows) from 800px; a single column below that, with the code
@@ -185,15 +224,15 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 
 .hero h1 {
-  margin: 0 0 24px;
-  font-size: clamp(40px, 5vw, 64px);
-  line-height: 1.05;
+  margin: 0 0 20px;
+  font-size: clamp(34px, 4vw, 52px);
+  line-height: 1.08;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
 .hero__summary {
-  margin: 0 0 36px;
+  margin: 0 0 28px;
   max-width: 520px;
   font-size: 19px;
   line-height: 1.6;
@@ -388,7 +427,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .social a[href^="mailto:"]:focus-visible::before { transform: rotate(-10deg) scale(1.15); }
 @media (hover: hover) { .social a[href^="mailto:"]:hover::before { transform: rotate(-10deg) scale(1.15); } }
-.hero .social { margin-top: 28px; }
+.hero .social { margin-top: 22px; }
 
 /* Code windows. Every screen gets the same detailed window (title bar with dots, file tab and language
    badge, line numbers, status bar). The text is never allowed to scroll sideways: the window measures
@@ -518,15 +557,15 @@ ul { margin: 0; padding: 0; list-style: none; }
    the starting layout before indexscript.js runs; the script sets its own random positions inline. */
 @media (min-width: 800px) {
   /* The floating area is as big as the free space allows. Height: it stretches to the full height of the
-     hero row (never under 660px) and reaches 40px up and down into the hero's empty padding. Width:
+     hero row (never under 480px) and reaches 24px up and down into the hero's empty padding. Width:
      the hero's right-hand column plus the empty space out to the right-hand edge of the window, stopping
      24px short of that edge (so there is never a sideways scrollbar, even with a vertical scrollbar
      showing). It never goes left, because the hero text is there. */
   .code-stack {
     position: relative;
     align-self: stretch;
-    min-height: 660px;
-    margin-block: -40px;
+    min-height: 480px;
+    margin-block: -24px;
     margin-right: calc(-1 * (max(0px, (100vw - var(--container)) / 2) + 8px));
   }
   .code-card {
@@ -539,8 +578,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   }
   .code-card--extra { display: block; }
   .code-card--1 { left: 12px; top: 20px;  z-index: 1; }
-  .code-card--2 { left: 50px; top: 210px; z-index: 2; }
-  .code-card--3 { left: 90px; top: 400px; z-index: 3; }
+  .code-card--2 { left: 50px; top: 150px; z-index: 2; }
+  .code-card--3 { left: 90px; top: 290px; z-index: 3; }
   .code-card:hover { box-shadow: 0 22px 50px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--green); }
   .code-card.is-front { transform: translateY(-4px); }
   .code-card.is-dragging { transform: translateY(-6px) scale(1.01); cursor: grabbing; }
@@ -583,9 +622,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   @keyframes codeLine { from { opacity: 0; translate: -6px 0; } to { opacity: 1; } }
   @keyframes codeFade { from { opacity: 0; } to { opacity: 1; } }
 }
-/* ---------- 6. Stack ---------- */
-.stack { padding-top: 24px; padding-bottom: 56px; }
-
+/* ---------- 6. Skill filter (above the project cards) ---------- */
 .pills { display: flex; flex-wrap: wrap; gap: 12px; }
 /* Each pill is a toggle button; several can be selected at once (aria-pressed="true") */
 .pill {
@@ -631,7 +668,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 
 /* Narrow screens: slightly smaller pills. indexscript.js (section 3c) also adds .pills--small on wider
-   screens whenever the pills would otherwise need 3 rows. */
+   screens whenever the pills would not fit on one row. */
 @media (max-width: 550px) {
   .pills { gap: 8px; }
   .pill { padding: 8px 15px; font-size: 13.5px; }
@@ -639,9 +676,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 .pills--small { gap: 8px; }
 .pills--small .pill { padding: 8px 15px; font-size: 13.5px; }
 
-/* "See more": when the pills would need 3 rows, indexscript.js keeps two rows, puts this pill in place of
-   the last pill of row 2 and hides the rest (.is-extra) until it is pressed. It is a plain button, not a
-   skill filter, so it has no dot and no selected state. */
+/* "More": when the pills don't fit on one row, indexscript.js puts this pill in place of the last one that
+   fits and hides the rest (.is-extra) until it is pressed. It is a plain button, not a skill filter, so it
+   has no dot and no selected state. */
 .pill--more { color: var(--green); border-style: dashed; border-color: rgba(127, 184, 150, 0.6); }
 .pill--more::before { display: none; }
 .pill--more::after {
@@ -662,25 +699,30 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* ---------- 7. Work ---------- */
 .work { padding-bottom: 72px; }
 
-/* Fixed 3-column grid so a card keeps its width when others are filtered out
-   (auto-fit would stretch a lone card across the full row) */
-.cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-}
-@media (max-width: 899.98px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }   /* 900px and up: rows of 3 */
-@media (max-width: 600px) { .cards { grid-template-columns: 1fr; } }
-
-/* Filter status line, e.g. "Showing 2 of 3 projects" (hidden while empty) */
-.work__status {
-  margin: 0 0 16px;
+/* Filter result line and Clear button. The bar keeps its height, so the cards don't jump when it fills. */
+.work__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 28px; margin: 12px 0; }
+.work__status { margin: 0; font-family: var(--font-mono); font-size: 13px; color: var(--text-muted); }
+.work__clear {
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  color: var(--green);
   font-family: var(--font-mono);
   font-size: 13px;
-  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
-.work__status:empty { display: none; }
+.work__clear[hidden] { display: none; }
+.work__clear:hover { color: var(--text); }
 
+/* Two cards per row; the featured card takes a full row */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+@media (max-width: 600px) { .cards { grid-template-columns: minmax(0, 1fr); } }
 
 /* "See more" under the cards (section 5 of indexscript.js). The colours come from .btn--primary and the
    hover, focus and press-down animation from .btn--arrow (section 5), the same as "View my work". */
@@ -694,27 +736,52 @@ button.btn.btn--more { align-self: center; padding: 14px 28px; border: 1px solid
 
 .card {
   position: relative;                  /* anchors the whole-card link below */
-  padding: 28px;
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
   border: 1px solid transparent;       /* reserved so the hover border doesn't shift layout */
   border-radius: var(--radius-md);
   transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
 }
-/* Hover: card lifts and picks up a soft green edge */
-.card:hover {
-  transform: translateY(-6px);
-  border-color: rgba(127, 184, 150, 0.5);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
-}
-.card:hover .card__image { background: #353b38; }
-.card__image {                /* swap for a real <img> when you have screenshots */
-  height: 120px;
-  margin-bottom: 20px;
+.card__image {                         /* the whole 16:10 cover, edge to edge */
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
   background: var(--surface-alt);
-  border-radius: var(--radius-sm);
-  transition: background-color 0.3s ease;
+  border-radius: 11px 11px 0 0;        /* the card's radius less its 1px border */
 }
-.card h3 { margin: 0 0 8px; font-size: 22px; }
+.card__body { flex: 1; display: flex; flex-direction: column; padding: 22px 24px 24px; }
+.card h3 { margin: 0 0 8px; font-size: 22px; line-height: 1.3; }
+.card p { margin: 0; color: var(--text-muted); }
+
+/* Tags and the "View project" cue sit at the bottom, so they line up across a row */
+.card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+.card .card__cta { font-family: var(--font-mono); font-size: 13px; color: var(--green); white-space: nowrap; }
+.card__cta span { display: inline-block; transition: transform 0.2s ease; }
+
+/* Featured card: cover on the left, text on the right (stacked like the others on phones) */
+.card--featured { grid-column: 1 / -1; }
+@media (min-width: 601px) {
+  .card--featured { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; }
+  .card--featured .card__image { height: 100%; border-radius: 11px 0 0 11px; }   /* fills the card when the text is taller */
+  .card--featured .card__body { align-self: stretch; padding: 28px 32px; }
+}
+@media (min-width: 900px) {
+  .card--featured .card__body { justify-content: center; }
+  .card--featured h3 { font-size: 32px; line-height: 1.15; margin-bottom: 12px; }
+  .card--featured .card__body > p { font-size: 18px; line-height: 1.6; }
+  .card--featured .card__foot { margin-top: 0; padding-top: 24px; }
+}
 
 /* The whole card is one link to its project page: the title link stretches over the card
    (a single link per card keeps keyboard and screen reader use simple) */
@@ -722,148 +789,22 @@ button.btn.btn--more { align-self: center; padding: 14px 28px; border: 1px solid
 .card__link::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-md); }
 .card__link:focus-visible { outline: none; }
 .card__link:focus-visible::after { outline: 2px solid var(--green); outline-offset: 3px; }
-.card:hover .card__link,
 .card:focus-within .card__link { color: var(--green); }
-
-/* "View project" cue at the bottom of each card (decorative; the title link does the work) */
-.card .card__cta {                 /* .card prefix so it beats the general .card p rule */
-  margin: 18px 0 0;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--green);
-}
-.card__cta span { display: inline-block; transition: transform 0.2s ease; }
-.card:hover .card__cta span,
 .card:focus-within .card__cta span { transform: translateX(5px); }
-.card p  { margin: 0; color: var(--text-muted); }
 
-/* Cover takeover on hover or keyboard focus: the cover unfolds out of its 120px band to its full 16:10
-   size, and the space below it is used for the title, the full description and the skill tags with a
-   "View" cue on the right. Those three fade in one after another (0.25s, 0.32s and 0.39s after the hover
-   starts). A tag is shown in green only while its stack pill is selected.
-   The card keeps its current height and nothing moves in the layout (the layer is absolutely
-   positioned). indexscript.js (section 3b) builds the .card__takeover layer for each card from the
-   cover already set on .card__image and the card's own title, description and tags, so content.js
-   needs no change. Resting state: the layer is clipped to exactly the band (28px card padding, 120px
-   tall), so it looks the same as before. */
-.card__takeover {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  overflow: hidden;
-  pointer-events: none;                /* clicks still reach the whole-card link underneath */
-  background: #242826;                 /* solid (not --surface, which is see-through on small screens) so the text underneath is hidden */
-  border-radius: var(--radius-md);
-  clip-path: inset(28px 28px calc(100% - 148px) 28px round var(--radius-sm));
-  transition: clip-path 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.3s ease;
+/* Hover: the card lifts and picks up a soft green edge (only where a pointer can really hover) */
+@media (hover: hover) {
+  .card:hover {
+    transform: translateY(-6px);
+    border-color: rgba(127, 184, 150, 0.5);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
+  }
+  .card:hover .card__link { color: var(--green); }
+  .card:hover .card__cta span { transform: translateX(5px); }
 }
-.card__takeover--empty { background: var(--surface-alt); }   /* no cover yet: matches the grey placeholder band */
-.card__takeover img {
-  position: absolute;
-  left: 28px;
-  top: 88px;                           /* centre of the band: 28px padding + 60px */
-  width: calc(100% - 56px);
-  max-width: none;
-  height: auto;
-  transform: translateY(-50%);
-  transition: left 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.55s cubic-bezier(0.2, 0.8, 0.2, 1),
-              width 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.card__takeover::after {               /* soft dark fade so the text stays readable if a tall cover reaches it */
-  content: "";
-  position: absolute;
-  left: 0; right: 0; bottom: 0;
-  height: 40%;
-  background: linear-gradient(to bottom, rgba(36, 40, 38, 0), #242826 75%);
-  opacity: 0;
-  transition: opacity 0.3s ease 0.15s;
-}
-/* Text below the cover. The body fills the layer as a column: an invisible spacer exactly as tall as the
-   unfolded cover, so the title starts right under the image, then the title and the full description
-   stacked under it, then the tags and "View" cue pushed to the bottom of the card. Any spare height sits
-   between the description and the tags, never between the image and the text. Title, description and
-   footer each start 10px low and transparent, and fade up in turn (the delays are in the hover rules
-   below). */
-.card__takeover-body {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  padding: 0 20px 22px;
-}
-.card__takeover-gap {
-  flex: none;
-  width: calc(100% + 40px);            /* undo the body's side padding: as wide as the cover */
-  margin: 0 -20px 14px;
-  aspect-ratio: var(--cover-ratio, 16 / 10);   /* set from the cover's own size by indexscript.js */
-}
-.card__takeover-title,
-.card__takeover-desc,
-.card__takeover-foot {
-  opacity: 0;
-  transform: translateY(10px);
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-.card__takeover-title { font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--green); }
-.card__takeover-desc {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow: hidden;                    /* only ever clips if a card is too short for the whole description, so it can't run over the tags */
-  margin: 4px 0 0;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--text-muted);            /* full description, no line limit */
-}
-.card__takeover-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: auto;                    /* anchors the tags and "View" cue to the bottom of the card */
-  padding-top: 12px;
-}
-.card__takeover-tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.card__takeover-tags li {
-  padding: 4px 10px;                   /* same pill shape and size as the resting .card__tags li */
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.card__takeover-tags li.is-on { border-color: var(--green); background: rgba(127, 184, 150, 0.16); color: var(--green); }
-.card__takeover-cta { font-family: var(--font-mono); font-size: 12px; color: var(--green); white-space: nowrap; }
-.card__takeover-cta span { display: inline-block; transition: transform 0.2s ease; }
 
-.card:hover .card__takeover,
-.card:focus-within .card__takeover { clip-path: inset(0 0 0 0 round var(--radius-md)); }
-.card:hover .card__takeover--empty,
-.card:focus-within .card__takeover--empty { background: #242826; }
-.card:hover .card__takeover img,
-.card:focus-within .card__takeover img { left: 0; top: 0; width: 100%; transform: none; }
-.card:hover .card__takeover::after,
-.card:focus-within .card__takeover::after { opacity: 1; }
-.card:hover .card__takeover-title,
-.card:focus-within .card__takeover-title {
-  opacity: 1; transform: none;
-  transition: opacity 0.3s ease 0.25s, transform 0.35s ease 0.25s;
-}
-.card:hover .card__takeover-desc,
-.card:focus-within .card__takeover-desc {
-  opacity: 1; transform: none;
-  transition: opacity 0.3s ease 0.32s, transform 0.35s ease 0.32s;
-}
-.card:hover .card__takeover-foot,
-.card:focus-within .card__takeover-foot {
-  opacity: 1; transform: none;
-  transition: opacity 0.3s ease 0.39s, transform 0.35s ease 0.39s;
-}
-.card:hover .card__takeover-cta span,
-.card:focus-within .card__takeover-cta span { transform: translateX(5px); }
-
-/* Project tags (up to 3 per card); a tag matching a selected stack pill turns green */
-.card__tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+/* Project tags (up to 3 per card, then "+2" for the rest); a tag matching a selected skill turns green */
+.card__tags { display: flex; flex-wrap: wrap; gap: 8px; }
 .card__tags li {
   padding: 4px 10px;
   border: 1px solid var(--border);
@@ -873,11 +814,11 @@ button.btn.btn--more { align-self: center; padding: 14px 28px; border: 1px solid
   color: var(--text-faint);
   transition: border-color 0.2s ease, color 0.2s ease;
 }
+.card__tags li.card__extra { position: relative; padding-inline: 4px; border-color: transparent; }
 .card__tags li.is-match { border-color: var(--green); color: var(--green); }
 
 /* ---------- 7b. Contact ---------- */
-/* Extra space below so the About section sits clearly apart from the form */
-.contact { padding-bottom: clamp(96px, 12vw, 160px); }
+.contact { padding-bottom: 88px; }
 
 /* Two columns: intro on the left, form on the right (stacks on narrow screens) */
 .contact__grid {
@@ -891,7 +832,8 @@ button.btn.btn--more { align-self: center; padding: 14px 28px; border: 1px solid
 /* Top-aligned with the form: the "// Contact" heading, pitch and links hang from the form's top edge
    (no effect once the columns stack) */
 .contact__intro { align-self: start; }
-.contact__intro .label { line-height: 1.1; }   /* trims the gap above the heading text so it sits level with the box */
+.contact__intro .label { line-height: 1.1; }   /* trims the gap above the label so it sits level with the box */
+.contact__intro .heading { margin-bottom: 14px; }
 
 /* The three contact links are stacked, one chip per line, so they can slide in one after another
    (section 9b). The chips keep their own hover style from .social a. To go back to a row, delete this rule. */
@@ -1025,14 +967,19 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
 }
 
 /* ---------- 8. About ---------- */
-.about { padding-bottom: 72px; }
-.about p {
-  margin: 0;
-  max-width: 900px;           /* keeps line length comfortable to read */
-  font-size: 19px;
-  line-height: 1.6;
-  color: var(--text-muted);
+.about { padding-bottom: 88px; }
+.about__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
 }
+.about__text p { margin: 0 0 16px; max-width: 620px; font-size: 19px; line-height: 1.6; color: var(--text-muted); }
+.about__text p:last-child { margin-bottom: 0; }
+.about__facts { display: grid; gap: 16px; margin: 0; padding: 24px 28px; background: var(--surface); border-radius: var(--radius-md); }
+.about__facts dt { font-family: var(--font-mono); font-size: 13px; color: var(--text-faint); }
+.about__facts dd { margin: 2px 0 0; }
+@media (max-width: 900px) { .about__grid { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 
 /* ---------- 9. Footer ---------- */
 .site-footer {
@@ -1084,13 +1031,9 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .js .work__more:not(.is-visible) .btn--more { opacity: 0; }
 .js .work__more.is-visible .btn--more { animation: hero-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 
-/* Scroll-in replay: indexscript.js adds .is-visible when a section comes into view and takes it off
-   again once it has left the screen completely, so each of these entrances plays again every time the
-   visitor scrolls back to it. Taking the class off snaps everything back to hidden, off screen. */
-
-/* Skill pills rise and fade in, one after another, when the Stack section scrolls into view (hidden
-   only when JS is running, like the cards). --i is each pill's index, set by indexscript.js, to stagger
-   the delay. The hover effect lives on the button inside, so this delay never slows it down. */
+/* Skill pills rise and fade in, one after another, when they first scroll into view (hidden only when JS is
+   running, like the cards). --i is each pill's index, set by indexscript.js, to stagger the delay. The
+   hover effect lives on the button inside, so this delay never slows it down. */
 .js .pills li { opacity: 0; transform: translateY(18px); }
 .js .pills.is-visible li {
   opacity: 1;
@@ -1105,6 +1048,7 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
    the whole sequence finishes in about 0.9s. "backwards" fill (as with the cards) lets the hover and
    press effects on the links and button keep working once an animation has ended. */
 .js .contact:not(.is-visible) .contact__intro .label,
+.js .contact:not(.is-visible) .contact__intro .heading,
 .js .contact:not(.is-visible) .contact__lead,
 .js .contact:not(.is-visible) .contact__links li,
 .js .contact:not(.is-visible) .contact-form,
@@ -1112,6 +1056,7 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .js .contact:not(.is-visible) .contact-form > .btn { opacity: 0; }
 
 .js .contact.is-visible .contact__intro .label,
+.js .contact.is-visible .contact__intro .heading,
 .js .contact.is-visible .contact__lead,
 .js .contact.is-visible .contact-form,
 .js .contact.is-visible .contact-form > .field,
@@ -1122,6 +1067,7 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
   animation: contact-slide 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 .js .contact.is-visible .contact__intro .label { animation-delay: 0s; }
+.js .contact.is-visible .contact__intro .heading { animation-delay: 0.03s; }
 .js .contact.is-visible .contact__lead { animation-delay: 0.07s; }
 .js .contact.is-visible .contact__links li:nth-child(1) { animation-delay: 0.14s; }
 .js .contact.is-visible .contact__links li:nth-child(2) { animation-delay: 0.2s; }
@@ -1287,12 +1233,18 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
   .site-footer .social a { overflow-wrap: anywhere; }   /* a long email address can't push the page wider */
 
   /* Smaller gaps between sections (the desktop spacing is too generous on a phone) */
-  .hero    { padding-bottom: 16px; }
-  .stack   { padding-top: 0; padding-bottom: 20px; }
-  .work    { padding-bottom: 28px; }
-  .contact { padding-bottom: 32px; }
-  .about   { padding-bottom: 28px; }
-  .label   { margin-bottom: 10px; font-size: 18px; }
+  .hero    { padding-bottom: 32px; }
+  .work,
+  .about   { padding-bottom: 44px; }
+  .contact { padding-bottom: 40px; }
+  .label   { font-size: 13px; }
+  .heading { margin-bottom: 16px; }
+  .card__body { padding: 18px 20px 20px; }
+  .cards   { gap: 18px; }
+  .about__text p { font-size: 17px; }
+  .about__facts { padding: 20px; }
+  .skeleton--featured,
+  .skeleton--card { height: 380px; }
   .pills   { gap: 8px; }
   .contact__grid { gap: 20px; }
   .contact__lead { margin-bottom: 16px; }

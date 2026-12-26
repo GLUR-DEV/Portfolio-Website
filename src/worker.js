@@ -1,7 +1,7 @@
 /* ==========================================================
    Contact form server code: POST /api/contact
-   This runs on Cloudflare's servers (not in the visitor's browser). wrangler.toml sets
-   run_worker_first lists /api/* and /admin (see wrangler.toml), so only those requests reach this file;
+   This runs on Cloudflare's servers (not in the visitor's browser). run_worker_first in wrangler.toml lists
+   /api/*, /admin and the project page, so only those requests reach this file;
    every other request (the pages, CSS and JS in public/) is served directly as static files.
    /admin is forwarded to the ASP.NET admin app by src/adminProxy.js.
 
@@ -359,6 +359,61 @@ async function handleChangelog(request, env, match) {
   }
 }
 
+/* ---------- Link previews: /projects?project=<slug> ----------
+   Sites that preview a link read the page's HTML without running its scripts, so the project's own title,
+   description and cover are written into the <head> here. If the project can't be read quickly (or isn't
+   named, or doesn't exist) the page is sent with its general tags, so a preview never breaks the page. */
+const PROJECT_PAGE = /^\/projects(\.html)?$/;
+const PROJECT_SLUG = /^[A-Za-z0-9_-]{1,80}$/;
+const PREVIEW_TIMEOUT_MS = 1500;
+
+async function readProjectPreview(env, slug) {
+  if (!env.SNAPSHOT_BASE || !PROJECT_SLUG.test(slug || '')) return null;
+  try {
+    const res = await fetch(`${env.SNAPSHOT_BASE}/project-${slug}.json`, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(PREVIEW_TIMEOUT_MS),
+      cf: { cacheTtl: FRESH_SECONDS, cacheEverything: true }
+    });
+    if (!res.ok) return null;
+    const p = await res.json();
+    if (typeof p.title !== 'string' || !p.title) return null;
+    return {
+      title: `${p.title} | GLUR Solutions`,
+      description: String(p.shortDescription || ''),
+      image: /^https:\/\/[^\s"'()<>]+$/i.test(p.coverImagePath || '') ? p.coverImagePath : null
+    };
+  } catch (err) {
+    console.error('Project preview skipped:', slug, err.name);
+    return null;
+  }
+}
+
+async function handleProjectPage(request, env) {
+  const url = new URL(request.url);
+  const slug = url.searchParams.get('project');
+  const page = await env.ASSETS.fetch(request);
+  // Redirects (/projects.html -> /projects), "not modified" answers and errors pass straight through
+  if (page.status !== 200 || !(page.headers.get('Content-Type') || '').includes('text/html')) return page;
+
+  const preview = await readProjectPreview(env, slug);
+  if (!preview) return page;
+
+  const content = value => ({ element(el) { if (value) el.setAttribute('content', value); } });
+  const changed = new HTMLRewriter()
+    .on('title', { element(el) { el.setInnerContent(preview.title); } })
+    .on('meta[name="description"]', content(preview.description))
+    .on('meta[property="og:title"]', content(preview.title))
+    .on('meta[property="og:description"]', content(preview.description))
+    .on('meta[property="og:url"]', content(`${url.origin}/projects?project=${slug}`))
+    .on('meta[property="og:image"]', content(preview.image))
+    .transform(page);
+  // The file's ETag describes the unchanged page, so it must not be used for this version
+  const headers = new Headers(changed.headers);
+  headers.delete('ETag');
+  return new Response(changed.body, { status: changed.status, headers });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
@@ -377,6 +432,8 @@ export default {
     if (changelog) return handleChangelog(request, env, changelog);
 
     if (pathname.startsWith('/api/')) return json({ ok: false, error: 'Not found' }, 404);
+
+    if (PROJECT_PAGE.test(pathname)) return handleProjectPage(request, env);
 
     // Safety net: anything else is passed to the static files in public/
     return env.ASSETS.fetch(request);
