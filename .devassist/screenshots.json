@@ -1,0 +1,29 @@
+{
+  "type": "static",
+  "folders": [
+    "public",
+    "."
+  ],
+  "pages": [
+    { "path": "/", "about": "Home page: introduction, skills, project cards and the contact form" },
+    { "path": "/projects.html?project=glur-portfolio", "about": "Project page for the portfolio website itself: summary, highlights, pictures, notes and version history" },
+    { "path": "/projects.html?project=4unz-website", "about": "Project page of another project, with more pictures" },
+    { "path": "/changelog.html?project=glur-portfolio", "about": "Version history of a project, when this version of the site has one" }
+  ],
+  "rewrite": {
+    "/projects": "/projects.html"
+  },
+  "api": {
+    "/api/": "https://glursolutions.com"
+  },
+  "replace": {
+    "https://glurstorage.blob.core.windows.net": "https://glurstudiosstorage.blob.core.windows.net"
+  },
+  "allowHosts": [
+    "fonts.googleapis.com",
+    "fonts.gstatic.com",
+    "glurstudiosstorage.blob.core.windows.net",
+    "glur4unzresources.blob.core.windows.net"
+  ],
+  "placeholder": "\\[[A-Z][^\\]]{3,}\\]"
+}
