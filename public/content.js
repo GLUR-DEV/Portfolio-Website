@@ -232,6 +232,104 @@
           el('h3', { text: note.heading }), part(note, note.kind === 'Feedback' ? 'Problem' : 'Improvement')))));
   };
 
+  /* ---------- Highlights and timeline (only for projects whose highlights are published in the admin app) ---------- */
+
+  const text = value => (typeof value === 'string' ? value.trim() : '');
+  const versionName = version => (text(version) ? `v${text(version)}` : '');
+
+  // One picture of a highlight, under its label. The button covers the picture; projectsscript.js makes it open the
+  // enlarged view with data-full (the whole screen, or the same picture when there is no larger one).
+  const shot = (side, label, path, fullPath, alt, onMissing) => {
+    const src = safeImage(path);
+    if (!src) return null;
+    const img = el('img', { class: 'shot__image', src, alt: alt || '', width: 1600, height: 1000, decoding: 'async', loading: 'lazy' });
+    const figure = el('figure', { class: `shot shot--${side}`, 'data-label': label },
+      el('figcaption', { class: 'shot__label', text: label }),
+      img,
+      el('button', { type: 'button', class: 'shot__enlarge', 'data-full': safeImage(fullPath) || src, 'aria-label': `Enlarge picture: ${label}` }));
+    img.addEventListener('error', () => { figure.remove(); onMissing(); });
+    return figure;
+  };
+
+  // The Before and After pair, or a single picture. Null when there is none: the card then works as text.
+  const shots = (h, onSingle) => {
+    const box = el('div', { class: 'shots' });
+    const paired = !!safeImage(h.beforeImagePath);
+    // A picture that will not load is taken away. Before means nothing without After, so then both go.
+    const check = () => {
+      if (!box.querySelector('.shot--after')) box.remove();
+      else if (!box.querySelector('.shot--before')) { box.classList.add('shots--one'); onSingle(); }
+    };
+    const after = shot('after', `${paired ? 'After' : 'New in'} ${versionName(h.version)}`.trim(), h.imagePath, h.imageFullPath, h.imageAlt, check);
+    if (!after) return null;
+    const before = shot('before', `Before ${versionName(h.beforeVersion)}`.trim(), h.beforeImagePath, h.beforeImageFullPath, h.beforeImageAlt, check);
+    box.append(...[before, after].filter(Boolean));
+    if (h.sampleData) box.append(el('p', { class: 'shots__note', text: 'Sample data' }));
+    check();
+    return box;
+  };
+
+  // The first highlight is the lead: full width with a larger title. The rest go two to a row, and an odd one out at
+  // the end takes the full row, so there is no gap beside it.
+  const highlightCard = (h, i, all) => {
+    const lead = i === 0;
+    const wide = lead || (i === all.length - 1 && i % 2 === 1);
+    const part = (label, body, kind) => text(body)
+      ? el('div', { class: `fix__part fix__part--${kind}` },
+          el('p', { class: 'fix__label', text: label }),
+          el('p', { class: 'fix__text', text: text(body) }))
+      : null;
+    const link = safeLink(h.linkUrl);
+    const skills = (Array.isArray(h.skills) ? h.skills : []).filter(text);
+    const card = el('article', { class: `highlight${wide ? ' highlight--wide' : ''}${lead ? ' highlight--lead' : ''}` });
+    card.append(...[
+      shots(h, () => card.classList.add('highlight--one')),
+      el('div', { class: 'highlight__body' },
+        text(h.area) ? el('p', { class: 'slide__stage', text: text(h.area) }) : null,
+        el('h3', { text: text(h.title) }),
+        el('div', { class: 'highlight__text' },
+          part('Problem', h.problem, 'problem'), part('Fix', h.fix, 'fix'), part('Result', h.result, 'result')),
+        el('div', { class: 'highlight__foot' },
+          skills.length ? el('ul', { class: 'card__tags', 'aria-label': 'Skills used' }, skills.map(s => el('li', { text: s }))) : null,
+          link
+            ? el('a', { class: 'highlight__link', href: link, target: '_blank', rel: 'noopener noreferrer' },
+                `${versionName(h.version)} on GitHub `.trimStart(), el('span', { 'aria-hidden': 'true', text: '↗' }),
+                el('span', { class: 'visually-hidden', text: ' (opens in a new tab)' }))
+            : versionName(h.version) ? el('p', { class: 'highlight__version', text: versionName(h.version) }) : null))
+    ].filter(Boolean));
+    return card;
+  };
+
+  const highlightsPart = list => el('section', { class: 'project__part' },
+    el('p', { class: 'label', 'aria-hidden': 'true', text: '// highlights' }),
+    el('h2', { class: 'heading', text: 'What changed and why' }),
+    el('div', { class: 'highlights' }, list.map(highlightCard)));
+
+  // "2026-10-19" -> "19 Oct 2026", read as a plain date so that no time zone can move it by a day
+  const shortDate = iso => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  };
+
+  // Oldest first, in the order the admin app saved them. Version numbers open the version history page at that version.
+  const timelinePart = (milestones, slug, hasHistory) => milestones.length
+    ? el('section', { class: 'project__part' },
+        el('p', { class: 'label', 'aria-hidden': 'true', text: '// timeline' }),
+        el('h2', { class: 'heading', text: 'How it got here' }),
+        el('div', { class: 'history' },
+          el('div', { class: 'history__bar', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'), el('span', { text: 'history.log' })),
+          el('ol', { class: 'history__list' }, milestones.map(m => el('li', {},
+            hasHistory && text(m.version)
+              ? el('a', {
+                  class: 'history__version', target: '_blank', rel: 'noopener', text: versionName(m.version),
+                  href: `changelog.html?project=${encodeURIComponent(slug)}&version=${encodeURIComponent(text(m.version))}`,
+                  'aria-label': `${versionName(m.version)}, see what changed (opens in a new tab)`
+                })
+              : el('span', { class: 'history__version', text: versionName(m.version) }),
+            el('time', { datetime: m.date, text: shortDate(m.date) }),
+            el('p', { text: text(m.text) }))))))
+    : null;
+
   const facts = project => {
     const rows = [['Role', project.role], ['Timeframe', project.timeframe], ['Tools', project.tools]]
       .filter(([, value]) => value);
@@ -244,6 +342,8 @@
     const id = `project-${project.slug}`;
     const processShow = project.slideshows.find(s => s.kind === 'Process' && s.slides.length);
     const improveShow = project.slideshows.find(s => s.kind === 'Improvement' && s.slides.length);
+    const highlights = Array.isArray(project.highlights) ? project.highlights : [];
+    const milestones = Array.isArray(project.milestones) ? project.milestones : [];
 
     const showPart = (show, label, ariaLabel, stepsLabel) => show
       ? el('section', { class: 'project__part' },
@@ -282,9 +382,16 @@
           actions),
         project.coverImagePath ? cover(project, 'project__cover', true) : null),
       facts(project),
+      // Published highlights and the timeline replace the improvements slideshow and the problems and fixes.
+      // A project without highlights keeps the older layout.
+      ...(highlights.length
+        ? [highlightsPart(highlights), timelinePart(milestones, project.slug, !!changelogUrl)]
+        : []),
       showPart(processShow, '// process', `${project.title} design process`, 'Stages of the design process'),
-      showPart(improveShow, '// improvements', `${project.title} improvements`, 'Versions of the project'),
-      problemsAndFixes(project.notes));
+      ...(highlights.length
+        ? []
+        : [showPart(improveShow, '// improvements', `${project.title} improvements`, 'Versions of the project'),
+           problemsAndFixes(project.notes)]));
   };
 
   // The project after this one in the admin app's order, going back to the first after the last

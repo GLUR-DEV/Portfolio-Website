@@ -8,7 +8,7 @@ There is no framework and no build step. The `public/` folder is the site, and t
 
 - **Landing page** with an animated hero and floating code windows, a featured project and project cards with a skill filter, an About section with a short fact list, a contact form and an animated lava-lamp background drawn on `<canvas>`.
 - **Motion that respects you.** The hero, project cards, skill pills and contact section each animate in once per page load, and every animation is switched off for visitors who prefer reduced motion. See [Motion and interaction](#motion-and-interaction).
-- **One shared project page** (`projects.html?project=<slug>`) that shows whichever project the address names: the finished cover beside the title, a strip of key facts (role, timeframe, tools), a design-process slideshow, an improvements slideshow, problems paired with their fixes, a link to the next project and two optional buttons: **Go to live site** and **See version history**.
+- **One shared project page** (`projects.html?project=<slug>`) that shows whichever project the address names: the finished cover beside the title, a strip of key facts (role, timeframe, tools), up to five highlights with before and after pictures, a timeline, a design-process slideshow, a link to the next project and two optional buttons: **Go to live site** and **See version history**.
 - **Link previews per project.** The Worker writes each project's title, description and cover into the page's `<head>`, so shared links show that project.
 - **Slideshows** that move only when the visitor moves them, with arrows, stage buttons, arrow/Home/End keys, swipe and an enlarged (lightbox) view.
 - **Contact form** that validates on the server, filters spam, saves every message to Cloudflare D1 and emails an alert.
@@ -51,7 +51,7 @@ public/                  The website (the only public folder)
   projects.html          Shared project page (loading shapes, filled by content.js)
   content.js             Fetches content from /api and builds the cards, pills and project page
   indexscript.js         Header, code windows, scroll-in animations, hero entrance, skill pills, nav highlight, skill filter, contact form, lava lamp
-  projectsscript.js      Slideshows, enlarged-picture view
+  projectsscript.js      Slideshows, highlight pictures, enlarged-picture view
   indexstyles.css        Design tokens, shared styles and all landing page motion
   projectsstyles.css     Project page styles
 src/
@@ -69,8 +69,9 @@ wrangler.toml            Worker, assets, D1, email and variable configuration
 - **Loading and failure.** Grey loading shapes show until the content arrives. If `/api` is slow (8 second timeout), down or not configured, they are replaced by a "could not load" message with a Retry button and the email address. With JavaScript off, a plain message shows instead. A picture whose file is missing shows a placeholder.
 - **No injected markup.** Database text is added with `textContent` and `setAttribute`, never as HTML. Image addresses must be `https://` or a plain path on the site, and the two project button addresses must be `https://`.
 - **Project addresses.** `projects.html?project=<slug>` shows one project. Old links such as `?project=one` map to `project-one`, and an unknown name shows "Project not found".
-- **Version history.** A project whose saved content names a changelog container shows a **See version history** button that opens `changelog.html?project=<slug>`. That page asks the Worker (`/api/changelog/<slug>`) for the project's changelog files, one per version.
-- **Problems and fixes.** Feedback and Improved notes with the same heading (ignoring capitals) are shown side by side as Problem and Fix. A note without a partner gets its own box, so matching the headings in the admin app pairs them up.
+- **Version history.** A project whose saved content names a changelog container shows a **See version history** button that opens `changelog.html?project=<slug>`. That page asks the Worker (`/api/changelog/<slug>`) for the project's changelog files, one per version. Adding `&version=1.5.20` opens the page at that version.
+- **Highlights and timeline.** A project whose highlights are published in the admin app shows **What changed and why** and **How it got here** in place of the improvements slideshow and the problems and fixes. Other projects keep the older layout. The first highlight is full width, the rest go two to a row in the admin app's order, and an odd one out takes the full row. A picture opens the whole screen, where the arrows swap Before and After. One that cannot load is removed, and the card still works as text. Timeline version numbers open the version history at that version.
+- **Problems and fixes** (projects without highlights). Feedback and Improved notes with the same heading (ignoring capitals) are shown side by side as Problem and Fix. A note without a partner gets its own box, so matching the headings in the admin app pairs them up.
 - **Next project.** Each project page ends with a card for the next project in the admin app's order, going back to the first after the last.
 - **Images.** The header and footer logos (a smaller version on phones), the favicon and project screenshots are served from Azure Blob storage, not from this repository.
 - **Project limit.** The first project in the admin app's order is the wide featured card. At most 5 projects show from 900px wide (3 below), even if more match. Each press of the **"See more"** button reveals 2 more. Changing the filter, or crossing 900px, starts again from the first set, and the status line says so (for example "Showing the first 3 of 5 projects").

@@ -281,6 +281,11 @@
   }));
   // The "See more" button under the cards rises in the same way (section 5 decides whether it shows at all)
   const moreWrap = document.querySelector('.work__more');
+  // Highlights on a project page rise in the same way, each with its pictures
+  inView(document.querySelectorAll('.highlight'), entering => entering.forEach((card, i) => {
+    card.style.setProperty('--i', i);
+    card.classList.add('is-visible');
+  }));
   if (moreWrap) inView([moreWrap], () => moreWrap.classList.add('is-visible'));
 
   /* ---------- 3c. Skill pill entrance and "More" ----------

@@ -2,7 +2,8 @@
    Version history page – JavaScript
    1. Read the project name from the address (changelog.html?project=<slug>)
    2. Ask the Worker which versions exist (/api/changelog/<slug>), newest first
-   3. Show one collapsible block per version: the newest open, the rest collapsed
+   3. Show one collapsible block per version: the newest open, the rest collapsed. With &version=1.5.20 in the
+      address (links from a project's timeline) that version is open instead, and the page scrolls to it
    4. Load each version's text (/api/changelog/<slug>/<1-5-20>) and turn the Markdown into page elements
    Everything is added with textContent / DOM elements, never as HTML, so a changelog file cannot inject markup.
    Supported Markdown: headings, bullet and numbered lists, paragraphs, fenced code blocks, and inline
@@ -150,7 +151,7 @@
 
   /* ---------- Page ---------- */
 
-  const buildRelease = (version, isLatest) => {
+  const buildRelease = (version, isLatest, isOpen) => {
     const dateEl = el('span', { class: 'release__date' });
     dateEl.hidden = true;
     const summary = el('summary', { class: 'release__summary' },
@@ -160,8 +161,8 @@
       el('span', { class: 'release__chevron', 'aria-hidden': 'true' }));
     const body = el('div', { class: 'release__body' }, el('p', { class: 'release__note', text: 'Loading…' }));
     const details = el('details', { class: 'release' }, summary, body);
-    if (isLatest) details.open = true;
-    return { details, dateEl, body };
+    details.open = isOpen;
+    return { details, summary, dateEl, body };
   };
 
   const loadRelease = async (slug, version, parts) => {
@@ -181,7 +182,8 @@
   };
 
   const run = async () => {
-    const slug = new URLSearchParams(window.location.search).get('project');
+    const params = new URLSearchParams(window.location.search);
+    const slug = params.get('project');
     if (!slug || !/^[A-Za-z0-9_-]{1,80}$/.test(slug)) {
       status.textContent = '';
       showStatus('No project was chosen.', 'Back to my work', 'index.html#work');
@@ -209,14 +211,21 @@
     if (!versions.length) { showStatus('No versions have been published for this project yet.', 'Back to the project', backLink.href); return; }
 
     status.hidden = true;
-    const parts = versions.map((v, i) => buildRelease(v, i === 0));
+    const wanted = versions.findIndex(v => v.version === params.get('version'));   // -1: none asked for, or unknown
+    const parts = versions.map((v, i) => buildRelease(v, i === 0, i === Math.max(wanted, 0)));
     list.replaceChildren(...parts.map(p => p.details));
+    if (wanted > 0) {
+      await loadRelease(slug, versions[wanted], parts[wanted]);      // its text first, so the page is tall enough to scroll
+      parts[wanted].summary.focus({ preventScroll: true });
+      parts[wanted].details.scrollIntoView({ block: 'start' });
+    }
 
-    // Load the texts a few at a time, newest first
+    // Load the (other) texts a few at a time, newest first
     let next = 0;
     const worker = async () => {
       while (next < versions.length) {
         const i = next++;
+        if (i === wanted && wanted > 0) continue;
         await loadRelease(slug, versions[i], parts[i]);
       }
     };

@@ -1,8 +1,9 @@
 /* ==========================================================
-   Project page – JavaScript (slideshows, enlarged view)
+   Project page – JavaScript (slideshows, highlight pictures, enlarged view)
    Sections:
-   1. Enlarged view  – click a slideshow picture to see it bigger
-   2. Slideshows     – arrows, stage buttons, keys and swipe
+   1. Enlarged view       – click a picture to see it bigger
+   2. Slideshows          – arrows, stage buttons, keys and swipe
+   3. Highlight pictures  – open the whole screen; the arrows swap Before and After
    The project itself is built by content.js, which then loads this file.
    Header, lava lamp and everything else shared with index.html live in indexscript.js.
    ========================================================== */
@@ -19,7 +20,9 @@
   /* ---------- 1. Enlarged view ----------
      One shared overlay, built the first time it is needed. The picture grows from the spot it was
      clicked and shrinks back when closed. Esc, a click on the backdrop or the picture, or the
-     close button all close it; the arrows (or arrow keys) move through the same slideshow. */
+     close button all close it; the arrows (or arrow keys) move through the same set of pictures.
+     A set is { size, index(), go(i), shown(), picture(), caption() }: shown() is the picture on the page, and
+     picture() and caption() make what the overlay displays. */
   const lightbox = (() => {
     let root, backdrop, pic, bar, caption, nav, count, closeBtn, prevBtn, nextBtn;
     let ctrl = null, trigger = null, busy = false;
@@ -27,8 +30,8 @@
     const hideFromPage = on =>
       document.querySelectorAll('.skip-link, .site-header, main, .site-footer').forEach(el => { el.inert = on; });
     const inView = r => r.width > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
-    // Where the picture should shrink back to: the slide image that is now showing
-    const origin = () => ctrl && ctrl.slides[ctrl.index()].querySelector('.slide__image');
+    // Where the picture should shrink back to: the picture on the page that is now showing
+    const origin = () => ctrl && ctrl.shown();
 
     const build = () => {
       if (root) return;
@@ -71,7 +74,7 @@
         else if (event.key === 'ArrowRight') { step(1); event.preventDefault(); }
         else if (event.key === 'ArrowLeft') { step(-1); event.preventDefault(); }
         else if (event.key === 'Tab') {                       // keep Tab inside the overlay
-          const stops = [closeBtn, prevBtn, nextBtn];
+          const stops = nav.hidden ? [closeBtn] : [closeBtn, prevBtn, nextBtn];
           const i = stops.indexOf(document.activeElement);
           const next = event.shiftKey ? (i <= 0 ? stops.length - 1 : i - 1) : (i + 1) % stops.length;
           stops[next].focus();
@@ -80,12 +83,12 @@
       });
     };
 
-    // Copy the current slide's picture and caption into the overlay
+    // Put the current picture and its caption into the overlay
     const fill = () => {
-      const slide = ctrl.slides[ctrl.index()];
-      pic.replaceChildren(slide.querySelector('.slide__image').cloneNode(true));
-      caption.replaceChildren(slide.querySelector('.slide__caption').cloneNode(true));
-      count.textContent = `${ctrl.index() + 1} / ${ctrl.slides.length}`;
+      pic.replaceChildren(ctrl.picture());
+      caption.replaceChildren(ctrl.caption());
+      nav.hidden = ctrl.size < 2;
+      count.textContent = `${ctrl.index() + 1} / ${ctrl.size}`;
     };
 
     const open = (controller, fromEl) => {
@@ -137,9 +140,9 @@
       busy = false;
     };
 
-    // Previous / next while enlarged: moves the slideshow underneath too
+    // Previous / next while enlarged: moves a slideshow underneath too
     const step = dir => {
-      if (!ctrl) return;
+      if (!ctrl || ctrl.size < 2) return;
       ctrl.go(ctrl.index() + dir);
       fill();
       if (!reduceMotion.matches) pic.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' });
@@ -226,12 +229,57 @@
 
     // What the enlarged view needs from this slideshow
     const controller = {
-      slides,
+      size: slides.length,
       go,
       index: () => index,
+      shown: () => slides[index].querySelector('.slide__image'),
+      picture: () => slides[index].querySelector('.slide__image').cloneNode(true),
+      caption: () => slides[index].querySelector('.slide__caption').cloneNode(true),
     };
 
     show.classList.add('is-ready');                               // reveals the controls and lines the slides up
     go(0);
+  });
+
+  /* ---------- 3. Highlight pictures ----------
+     The button over each picture opens the whole screen in the enlarged view. */
+  document.querySelectorAll('.highlight').forEach(card => {
+    card.querySelectorAll('.shot__enlarge').forEach(btn => {
+      btn.innerHTML = ICON.expand;
+      btn.addEventListener('click', () => {
+        const shots = Array.from(card.querySelectorAll('.shot'));   // read now: one that failed to load is gone
+        const image = i => shots[i].querySelector('.shot__image');
+        const full = i => shots[i].querySelector('.shot__enlarge').dataset.full;
+        let index = shots.indexOf(btn.closest('.shot'));
+        shots.forEach((_, i) => { new Image().src = full(i); });     // so that swapping them is instant
+
+        lightbox.open({
+          size: shots.length,
+          index: () => index,
+          go: next => { index = (next + shots.length) % shots.length; },
+          shown: () => image(index),
+          picture: () => {
+            const small = image(index).currentSrc || image(index).src;
+            const img = document.createElement('img');
+            img.className = 'slide__image';
+            img.alt = image(index).alt;
+            img.addEventListener('error', () => { img.src = small; }, { once: true });   // no whole screen: the close-up
+            img.src = full(index);
+            return img;
+          },
+          caption: () => {
+            const box = document.createElement('div');
+            box.className = 'slide__caption';
+            const label = document.createElement('p');
+            label.className = 'slide__stage';
+            label.textContent = shots[index].dataset.label + (card.querySelector('.shots__note') ? ' (sample data)' : '');
+            const title = document.createElement('h3');
+            title.textContent = card.querySelector('h3').textContent;
+            box.append(label, title);
+            return box;
+          },
+        }, image(index));
+      });
+    });
   });
 })();

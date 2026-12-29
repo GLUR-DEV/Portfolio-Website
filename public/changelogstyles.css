@@ -19,6 +19,7 @@
 
 /* ---------- 2. One version: a <details> block, so it opens and closes with the keyboard too ---------- */
 .release {
+  scroll-margin-top: 150px;            /* clear of the sticky header */
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);

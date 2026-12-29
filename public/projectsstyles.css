@@ -5,7 +5,7 @@
    1. Back link               2. Project heading and buttons      3. Cover, key facts and page parts
    4. Slideshow               5. Placeholder pictures
    6. Problems and fixes      7. Next project and contact         8. Enlarged picture
-   9. Responsive
+   9. Highlights and timeline                                    10. Responsive
    changelog.html also uses sections 1 and 2.
    ========================================================== */
 
@@ -334,9 +334,125 @@ html.lb-open { overflow: hidden; }
 .lightbox__bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
 .lightbox .slide__caption { max-width: 760px; padding: 0; }
 .lightbox__nav { display: flex; align-items: center; gap: 8px; flex: none; }
+.lightbox__nav[hidden] { display: none; }        /* a single picture has nothing to swap with */
 .lightbox__close { position: absolute; top: 16px; right: 16px; z-index: 2; }
 
-/* ---------- 9. Responsive ---------- */
+/* ---------- 9. Highlights and timeline ----------
+   Shown once a project's highlights are published, instead of the improvements slideshow and section 6. */
+.highlights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.highlight {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 26px;
+  background: var(--surface);
+  border-radius: var(--radius-md);
+}
+.highlight--wide { grid-column: 1 / -1; }
+.js .highlight { opacity: 0; }                   /* rises in once, like the project cards (indexstyles.css) */
+.js .highlight.is-visible {
+  opacity: 1;
+  animation: rise 0.6s ease backwards;
+  animation-delay: calc(var(--i, 0) * 120ms);
+}
+
+.shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.shots--one { grid-template-columns: minmax(0, 1fr); }
+.shot { position: relative; margin: 0; min-width: 0; }
+.shot__label { margin-bottom: 6px; padding-right: 28px; font-family: var(--font-mono); font-size: 13px; color: var(--green); }
+.shot--before .shot__label { color: var(--terracotta); }
+.shot__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.2s ease;
+}
+.shot:hover .shot__image { border-color: var(--green); }
+.shots__note { grid-column: 1 / -1; margin: -6px 0 0; font-family: var(--font-mono); font-size: 13px; color: var(--text-faint); }
+
+/* Covers the label and the picture. Its icon sits at the end of the label line, so it never hides part of a diagram */
+.shot__enlarge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-faint);
+  cursor: zoom-in;
+}
+.shot__enlarge svg { position: absolute; top: 1px; right: 1px; transition: color 0.2s ease; }
+.shot__enlarge:hover svg,
+.shot__enlarge:focus-visible svg { color: var(--green); }
+
+.highlight__body { flex: 1; display: flex; flex-direction: column; }
+.highlight h3 { margin: 0 0 14px; font-size: 21px; line-height: 1.25; }
+.highlight--lead h3 { font-size: 27px; }
+.highlight__text { display: grid; gap: 14px; }
+.highlight--wide .highlight__text { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; }
+.fix__part--result { grid-column: 1 / -1; }
+.highlight__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;                              /* lines up the links of two cards in a row */
+  padding-top: 18px;
+}
+.highlight__link,
+.highlight__version { margin: 0 0 0 auto; font-family: var(--font-mono); font-size: 14px; color: var(--green); }
+.highlight__link:hover { color: var(--text); }
+.highlight__version { color: var(--text-faint); }
+
+/* A single picture in a full-width card would fill the screen, so the text goes beside it */
+@media (min-width: 901px) {
+  .highlight--wide.highlight--one { flex-direction: row; gap: 32px; }
+  .highlight--wide.highlight--one > .shots { flex: 1; min-width: 0; align-content: start; }
+  .highlight--wide.highlight--one .highlight__text { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Timeline, drawn as a small window like the ones on the home page */
+.history { overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.history__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  background: var(--bg-deep);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.history__bar i { width: 11px; height: 11px; border-radius: 50%; background: #d0685c; }
+.history__bar i:nth-child(2) { background: #d9ab52; }
+.history__bar i:nth-child(3) { background: #7fb896; }
+.history__bar span { margin-left: 10px; }
+.history__list { margin: 0; padding: 10px 0; list-style: none; }
+.history__list li {
+  display: grid;
+  grid-template-columns: 80px 118px minmax(0, 1fr);
+  gap: 0 20px;
+  align-items: baseline;
+  padding: 11px 24px;
+}
+.history__list li:last-child { background: rgba(127, 184, 150, 0.09); }      /* the newest */
+.history__version,
+.history__list time { font-family: var(--font-mono); font-size: 14px; }
+.history__version { color: var(--green); }
+a.history__version { justify-self: start; text-decoration: underline; text-underline-offset: 4px; }
+a.history__version:hover { color: var(--text); }
+.history__list time { color: var(--text-muted); }
+.history__list p { margin: 0; }
+
+/* ---------- 10. Responsive ---------- */
 /* Tablets and phones: one column, with nothing hidden */
 @media (max-width: 900px) {
   .project__top { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-bottom: 24px; }
@@ -345,6 +461,8 @@ html.lb-open { overflow: hidden; }
   .slide__caption { padding: 20px 24px; }
   .slideshow__nav { position: static; width: 100%; padding: 0 24px 18px; }
   .skeleton--text { aspect-ratio: auto; height: 200px; }
+  .highlights,
+  .highlight--wide .highlight__text { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 600px) {
@@ -379,6 +497,17 @@ html.lb-open { overflow: hidden; }
   .fix { padding: 18px 20px; }
   .fix--pair { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .fix--pair h3 { margin: 0; }
+
+  .highlights { gap: 14px; }
+  .highlight { padding: 18px 20px; }
+  .highlight h3 { font-size: 19px; }
+  .highlight--lead h3 { font-size: 22px; }
+  .highlight__link,
+  .highlight__version { margin-left: 0; }
+  .shots { grid-template-columns: minmax(0, 1fr); }
+  .shots__note { margin-top: 0; }
+  .history__list li { grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; padding: 11px 18px; }
+  .history__list p { grid-column: 1 / -1; font-size: 15px; }
 
   .next-project { padding-bottom: 48px; }
   .next { padding-bottom: 48px; }
