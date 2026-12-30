@@ -1,0 +1,7 @@
+{
+  "links": [
+    { "from": "public/content.js", "to": "src/worker.js", "label": "fetches projects and skills" },
+    { "from": "public/changelogscript.js", "to": "src/worker.js", "label": "fetches version history" },
+    { "from": "public/indexscript.js", "to": "src/worker.js", "label": "sends the contact form" }
+  ]
+}

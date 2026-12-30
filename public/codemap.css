@@ -1,0 +1,214 @@
+/* ==========================================================
+   3D code map of a project page – CSS (loaded after indexstyles.css and projectsstyles.css)
+   Built by codemap.js, drawn by codemapscene.js.
+   1. Window     2. Drawing and names     3. Details panel     4. List view     5. Phones and tablets, full screen
+   ========================================================== */
+
+/* ---------- 1. Window (the same look as the timeline above it) ---------- */
+.map {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: clamp(440px, calc(100vh - 170px), 680px);     /* fits under the sticky header */
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.map [hidden] { display: none; }
+.map__bar,
+.map__foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 18px; background: var(--bg-deep); font-family: var(--font-mono); font-size: 13px; color: var(--text-muted); }
+.map__bar { border-bottom: 1px solid var(--border); position: relative; z-index: 3; }
+.map__foot { flex-wrap: wrap; gap: 6px 16px; border-top: 1px solid var(--border); }
+.map__bar > i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #d0685c; }
+.map__bar > i:nth-child(2) { background: #d9ab52; }
+.map__bar > i:nth-child(3) { background: #7fb896; }
+.map__name { margin: 0 auto 0 10px; }
+
+.map__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.map__btn[aria-pressed="true"] { color: var(--green-ink); background: var(--green); }
+
+.map__find { position: relative; width: min(260px, 40%); }
+.map__search {
+  width: 100%;
+  padding: 7px 12px;
+  background: var(--bg);
+  border: 1px solid #6b746f;                      /* 3:1 against the bar, so the field can be found */
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+}
+.map__search::placeholder { color: var(--text-muted); opacity: 1; }
+.map__results {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max(100%, 300px);
+  max-height: 340px;
+  overflow: auto;
+  padding: 6px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+.map__results li { padding: 7px 10px; border-radius: 6px; color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
+.map__results small { display: block; font-size: 12px; color: var(--text-muted); }
+.map__results li[aria-selected="true"] { background: rgba(127, 184, 150, 0.2); }
+.map__results .map__none { color: var(--text-muted); cursor: default; }
+
+.map__legend { display: flex; flex-wrap: wrap; gap: 4px; }
+.map__legend button {
+  padding: 5px 10px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.map__legend button[aria-pressed="true"] { color: var(--text); border-color: var(--green); }
+.map__legend i,
+.map__file i { display: inline-block; flex: none; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; }
+.map__version { margin: 0 0 0 auto; }
+.map__zoom { display: flex; }
+
+@media (hover: hover) {
+  .map__btn:not([aria-pressed="true"]):hover { color: var(--green); border-color: var(--border); }
+  .map__legend button:hover { color: var(--text); }
+}
+
+.map__body { position: relative; flex: 1; display: flex; min-height: 0; }
+
+/* ---------- 2. Drawing and names ---------- */
+.map__view { position: relative; flex: 1; min-width: 0; overflow: hidden; background: radial-gradient(circle at 50% 45%, #202523, var(--bg) 75%); }
+.map__canvas,
+.map__labels { position: absolute; inset: 0; }
+.map__canvas canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.map__canvas canvas:active { cursor: grabbing; }
+.map__canvas canvas.is-full { touch-action: none; }
+.map__labels { overflow: hidden; pointer-events: none; }
+.map__label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--text);
+  text-shadow: 0 0 4px var(--bg), 0 0 4px var(--bg), 0 0 8px var(--bg);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.map__label.is-visible { opacity: 1; }
+.map__label--folder { font-family: var(--font-mono); font-size: 12px; color: var(--green); }
+.map__label--part { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
+.map__label--tag { padding: 4px 9px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 6px; text-shadow: none; }
+.map__hint {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  margin: 0;
+  padding: 6px 14px;
+  max-width: calc(100% - 24px);
+  transform: translateX(-50%);
+  background: rgba(22, 25, 24, 0.88);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--text);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.map__hint.is-visible { opacity: 1; }
+.map__wait { position: absolute; inset: 0; border-radius: 0; }
+
+/* ---------- 3. Details panel ---------- */
+.map__panel { position: relative; flex: none; width: 320px; padding: 18px 20px; overflow: auto; border-left: 1px solid var(--border); overflow-wrap: anywhere; overscroll-behavior: contain; }
+.map__panel > .map__btn { position: absolute; top: 10px; right: 10px; }
+.map__panel h3 { margin: 0 36px 4px 0; font-size: 19px; line-height: 1.25; }
+.map__panel h3:focus { outline: none; }                /* only focused by the script, to start reading there */
+.map__panel h4 { margin: 20px 0 6px; font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--terracotta); }
+.map__panel p { margin: 0; font-size: 14px; color: var(--text-muted); }
+.map__path { font-family: var(--font-mono); }
+.map__source { display: inline-block; margin-top: 10px; font-family: var(--font-mono); font-size: 14px; color: var(--green); text-decoration: underline; text-underline-offset: 4px; }
+.map__source:hover { color: var(--text); }
+.map__panel li { padding: 2px 0; font-size: 15px; }
+.map__panel em { font-family: var(--font-mono); font-size: 12px; font-style: normal; color: var(--text-muted); }
+.map__panel summary { cursor: pointer; }
+.map__panel details ul { padding: 2px 0 6px 20px; color: var(--text-muted); }
+.map small { font-size: 12px; color: var(--text-muted); }
+.map__file {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  padding: 5px 8px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.map__file span { min-width: 0; }
+.map__file small { display: block; }
+.map__file[aria-current] { background: rgba(127, 184, 150, 0.16); }
+@media (hover: hover) { .map__file:hover { background: var(--surface-alt); } }
+
+/* ---------- 4. List view ---------- */
+.map__list { flex: 1; min-width: 0; padding: 16px 20px; overflow: auto; overscroll-behavior: contain; }
+.map__list details { margin-bottom: 14px; }
+.map__list summary { padding: 4px 0; font-family: var(--font-mono); font-size: 14px; color: var(--green); cursor: pointer; }
+.map__list ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 12px; padding-top: 4px; }
+.map__list li { min-width: 0; overflow-wrap: anywhere; }
+.map__note { margin: 0 0 16px; color: var(--text-muted); }
+
+/* ---------- 5. Phones and tablets, full screen ---------- */
+.map-still { overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.map-still__picture { display: block; width: 100%; height: clamp(260px, 60vw, 420px); }
+.map-still__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 20px 20px; border-top: 1px solid var(--border); }
+.map-still__foot p { margin: 0; color: var(--text-muted); }
+
+.map-dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--text); }
+.map-dialog::backdrop { background: var(--bg); }
+.map-dialog .map { height: 100%; min-height: 0; border: 0; border-radius: 0; }
+
+@media (max-width: 700px) {
+  .map__bar { padding-left: 12px; }
+  .map__bar > i,
+  .map__name { display: none; }
+  .map__find { flex: 1; width: auto; }
+  .map__search { font-size: 16px; }                    /* smaller text makes iPhones zoom in */
+  .map__results { left: 0; right: auto; width: 100%; }
+  .map__btn { width: 44px; height: 44px; }
+  .map__version { display: none; }
+  .map__zoom { margin-left: auto; }
+  /* The details slide up from the bottom, and the map keeps the rest */
+  .map__body { flex-direction: column; }
+  .map__panel { width: auto; height: 46%; border-left: 0; border-top: 1px solid var(--border); animation: map-panel 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .map__legend button { padding: 7px 10px; }
+}
+@keyframes map-panel { from { transform: translateY(60%); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .map__panel { animation: none; }
+  .map__label,
+  .map__hint { transition: none; }
+}

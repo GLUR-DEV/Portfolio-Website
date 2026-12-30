@@ -28,6 +28,10 @@ ALERT_FROM = "contact@glursolutions.com"
 # the Worker to send a read key.
 SNAPSHOT_BASE = "https://glurstudiosstorage.blob.core.windows.net/snapshots"
 
+# Where DevAssist publishes the 3D code maps of the project pages, one <slug>.json per project. Needs the anonymous
+# access level "Blob". A project without a file here simply has no map on its page.
+CODEMAP_BASE = "https://glurstudiosstorage.blob.core.windows.net/codemaps"
+
 # The project cards come from listing that container, which needs a SAS token with List permission.
 # It is a secret, so it is not written here: npx wrangler secret put SNAPSHOT_SAS
 

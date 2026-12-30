@@ -8,8 +8,9 @@ There is no framework and no build step. The `public/` folder is the site, and t
 
 - **Landing page** with an animated hero and floating code windows, a featured project and project cards with a skill filter, an About section with a short fact list, a contact form and an animated lava-lamp background drawn on `<canvas>`.
 - **Motion that respects you.** The hero, project cards, skill pills and contact section each animate in once per page load, and every animation is switched off for visitors who prefer reduced motion. See [Motion and interaction](#motion-and-interaction).
-- **One shared project page** (`projects.html?project=<slug>`) that shows whichever project the address names: the finished cover beside the title, a strip of key facts (role, timeframe, tools), up to five highlights with before and after pictures, a timeline, a design-process slideshow, a link to the next project and two optional buttons: **Go to live site** and **See version history**.
+- **One shared project page** (`projects.html?project=<slug>`) that shows whichever project the address names: the finished cover beside the title, a strip of key facts (role, timeframe, tools), up to five highlights with before and after pictures, a timeline, a 3D map of the project's code, a design-process slideshow, a link to the next project and two optional buttons: **Go to live site** and **See version history**.
 - **Link previews per project.** The Worker writes each project's title, description and cover into the page's `<head>`, so shared links show that project.
+- **3D code map** of the files, classes and links in a project, which visitors can turn, search and look inside. See [Code map](#code-map).
 - **Slideshows** that move only when the visitor moves them, with arrows, stage buttons, arrow/Home/End keys, swipe and an enlarged (lightbox) view.
 - **Contact form** that validates on the server, filters spam, saves every message to Cloudflare D1 and emails an alert.
 - **Content from a database** without a live API: pages read JSON snapshots written by the admin app, so visitors never touch the database.
@@ -34,6 +35,7 @@ flowchart LR
 | `/admin`, `/admin/*` (any capitalisation) | `src/adminProxy.js` | The ASP.NET admin app on Azure |
 | `POST /api/contact` | `handleContact` in `src/worker.js` | D1 database, then an email alert |
 | `GET /api/technologies`, `/api/projects`, `/api/projects/<slug>` | `handleContent` in `src/worker.js` | The saved JSON in Azure Blob storage, cached at the edge |
+| `GET /api/codemap/<slug>` | `handleContent` in `src/worker.js` | The project's code map in Azure Blob storage, cached at the edge |
 | `GET /api/changelog/<slug>` and `/api/changelog/<slug>/<version>` | `handleChangelog` in `src/worker.js` | The project's changelog container in Azure Blob storage |
 | `/projects`, `/projects.html` | `handleProjectPage` in `src/worker.js` | `public/projects.html`, with the project's link preview tags filled in |
 | Any other `/api/*` | Worker | `404` |
@@ -52,6 +54,10 @@ public/                  The website (the only public folder)
   content.js             Fetches content from /api and builds the cards, pills and project page
   indexscript.js         Header, code windows, scroll-in animations, hero entrance, skill pills, nav highlight, skill filter, contact form, lava lamp
   projectsscript.js      Slideshows, highlight pictures, enlarged-picture view
+  codemap.js             Code map: window, details, search, list view, phone view
+  codemapscene.js        Code map: the 3D drawing, loaded only when it is needed
+  codemap.css            Code map styles
+  vendor/                Three.js 0.188.0 (MIT), used by the code map
   indexstyles.css        Design tokens, shared styles and all landing page motion
   projectsstyles.css     Project page styles
 src/
@@ -95,6 +101,18 @@ All of this lives in `indexscript.js` and `indexstyles.css` (the file headers li
   - **Filtering.** Selecting pills shows a card when any of the project's technologies matches a selected pill, not only the three tags shown on the card. A selected technology that is not one of those three takes one of the tag places while it stays selected. **Clear filter** unselects everything. A skill that no published project uses gets no pill.
 - **Contact section.** The label, intro, links, form panel and each field play an entrance sequence when the section scrolls into view; at 900px and narrower the links move under the form and animate in last. While someone types, the panel gets a faint green edge, the active label turns green, the message label shows a live "0 / 5000" counter, and the send button lifts and slides in a paper plane, with a disabled state while sending.
 - **Lava lamp.** Canvas metaballs. On screens wider than 1440px two canvases fill the empty page margins. At 1440px and narrower, where the margins are too small, one full-page canvas sits behind the content, dimmed and darkened so text and panels keep their contrast.
+
+## Code map
+
+Projects with published highlights show **How it fits together** below the timeline, once a code map has been published for them. Every dot is a source file, grouped by folder and coloured by language; every line is a link between two files.
+
+- **Where it comes from.** The DevAssist extension's **Generate Code Map** command reads a repository's last commit, works out the links and the 3D positions, and publishes `<slug>.json` to the `codemaps` container. The Worker reads it from `CODEMAP_BASE`. `.devassist/codemap.json` holds the links DevAssist can't find by itself, such as pages that call the Worker.
+- **Using it.** Drag to turn, right-drag to move, and use Ctrl (or ⌘) + scroll or the buttons to zoom; plain scrolling always moves the page. Clicking a file moves in on it, fans out up to 12 of its classes and functions, and opens its details with a link to that exact commit on GitHub. Search finds files, classes and functions, and the legend shows only the chosen languages.
+- **Phones and tablets** show a still picture. **Explore the map** opens the live map in full screen.
+- **List view** holds the same files and links as text. It works by keyboard and screen reader, and is used automatically when the browser has no WebGL.
+- **Loading.** The map file loads with the page. Three.js (about 200 KB compressed) loads only when the map is near the screen, or on tap. Nothing is drawn while the map is off screen. Reduced motion turns off the entrance, the slow spin, the camera glide and the moving dots.
+- **No map, or a failure.** A project without a map shows no section. If loading fails, the section shows a message with a Retry button and the rest of the page is not affected.
+- **Updating Three.js.** Download `three.module.min.js` and `three.core.min.js` for one version from `https://cdn.jsdelivr.net/npm/three@<version>/build/`, and save the second as `three.core.js`, the name the first one looks for.
 
 ## Contact form
 
@@ -150,6 +168,7 @@ Values live in `wrangler.toml`. Secrets are never committed.
 | `EMAIL` | Email binding | Sends alerts to one fixed address |
 | `ALERT_TO`, `ALERT_FROM` | Variables | Alert addresses (the sender must be on a Cloudflare-verified domain) |
 | `SNAPSHOT_BASE` | Variable | Blob container holding the JSON snapshots (needs public read, or the Worker must send a key) |
+| `CODEMAP_BASE` | Variable | Blob container holding the code maps (needs the anonymous access level **Blob**) |
 | `SNAPSHOT_SAS` | Secret | SAS token with List permission for the snapshots container, used to build the project list. Set with `npx wrangler secret put SNAPSHOT_SAS` |
 | `API_ORIGIN` | Variable | Admin app address, used only to forward `/admin` |
 | `ADMIN_ORIGIN_SECRET` | Secret | Must match the admin app's `Admin__OriginSecret`. Set with `npx wrangler secret put ADMIN_ORIGIN_SECRET` |

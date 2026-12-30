@@ -4,9 +4,9 @@
   <!-- ============================================================
        Project page – HTML
        Reached from a project card (projects.html?project=<slug>). content.js builds the whole project from
-       /api/projects/<slug>: title and finished cover, key facts, highlights, timeline and design process (or two
+       /api/projects/<slug>: title and finished cover, key facts, highlights, timeline, 3D code map and design process (or two
        slideshows with problems and fixes, until the project's highlights are published), and a link to the next
-       project. projectsscript.js runs the slideshows and the enlarged view.
+       project. projectsscript.js runs the slideshows and the enlarged view, codemap.js the code map.
        Shares indexstyles.css and indexscript.js with index.html. projectsstyles.css holds this page's own styles.
        src/worker.js rewrites the title, description and og: tags below for each project, so shared links
        show that project.
@@ -44,6 +44,7 @@
 
   <link rel="stylesheet" href="indexstyles.css">
   <link rel="stylesheet" href="projectsstyles.css">
+  <link rel="stylesheet" href="codemap.css">
 </head>
 <body>
 

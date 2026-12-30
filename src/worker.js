@@ -118,8 +118,13 @@ async function handleContact(request, env, ctx) {
 
    Answers are kept in Cloudflare's cache: fresh for 60 seconds, then re-read from Blob storage. If storage
    is unreachable, the last good answer (up to a day old) is served instead. Only these exact paths are
-   mapped to files, nothing else. */
-const CONTENT_PATH = /^\/api\/(technologies|projects(\/[A-Za-z0-9_-]{1,80})?)$/;
+   mapped to files, nothing else.
+
+   GET /api/codemap/<slug> works the same way, for the 3D code map of a project page. Those files (<slug>.json) are
+   published by the DevAssist extension to a container of their own (env.CODEMAP_BASE), because the admin app deletes
+   project files it does not know from the snapshots container. A project without a map gets a 404. */
+const CONTENT_PATH = /^\/api\/(technologies|projects(\/[A-Za-z0-9_-]{1,80})?|codemap\/[A-Za-z0-9_-]{1,80})$/;
+const CODEMAP_PREFIX = '/api/codemap/';
 const FRESH_SECONDS = 60;
 const KEEP_SECONDS = 86400;
 
@@ -143,8 +148,8 @@ const contentResponse = (body, source) =>
 const storageError = status => Object.assign(new Error(`Storage answered ${status}`), { reason: `storage-status-${status}` });
 
 // One saved file's text, or null when there is no saved copy for this name
-async function readSnapshot(env, file) {
-  const res = await fetch(`${env.SNAPSHOT_BASE}/${file}`, {
+async function readSnapshot(env, file, base = env.SNAPSHOT_BASE) {
+  const res = await fetch(`${base}/${file}`, {
     headers: { Accept: 'application/json' },
     signal: AbortSignal.timeout(8000)
   });
@@ -229,6 +234,8 @@ async function buildProjectList(env) {
 
 async function handleContent(request, env, ctx, pathname) {
   if (request.method !== 'GET') return json({ ok: false, error: 'Method not allowed' }, 405, { Allow: 'GET' });
+  const isMap = pathname.startsWith(CODEMAP_PREFIX);
+  if (isMap && !env.CODEMAP_BASE) return json({ ok: false, error: 'Not found' }, 404);
   if (!env.SNAPSHOT_BASE) return json({ ok: false, error: 'Content is not configured' }, 503);
 
   const cache = caches.default;
@@ -240,7 +247,9 @@ async function handleContent(request, env, ctx, pathname) {
   if (cached && ageSeconds < FRESH_SECONDS) return fromCache();
 
   try {
-    const body = isList ? await buildProjectList(env) : await readSnapshot(env, snapshotFile(pathname));
+    const body = isList ? await buildProjectList(env)
+      : isMap ? await readSnapshot(env, `${pathname.slice(CODEMAP_PREFIX.length)}.json`, env.CODEMAP_BASE)
+      : await readSnapshot(env, snapshotFile(pathname));
     if (body === null) return json({ ok: false, error: 'Not found' }, 404);
 
     const source = isList ? 'listing' : null;

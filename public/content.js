@@ -330,6 +330,61 @@
             el('p', { text: text(m.text) }))))))
     : null;
 
+  /* ---------- Code map (codemap.js), below the timeline ----------
+     Only for projects with published highlights, and only when DevAssist has published a map for them. The map file is
+     asked for together with the project, but never holds the page up for long: one that comes later is added when it
+     arrives. A project without a map gets no section; a map that fails to load gets a message with a Retry button. */
+  const MAP_WAIT_MS = 300;
+
+  const codeMapPart = () => el('section', { class: 'project__part codemap' },
+    el('p', { class: 'label', 'aria-hidden': 'true', text: '// code map' }),
+    el('h2', { class: 'heading', text: 'How it fits together' }));
+
+  // Resolves to a function that builds the map in a section, or null when the project has none
+  const requestCodeMap = async slug => {
+    const map = await getJson(`/codemap/${encodeURIComponent(slug)}`);
+    if (!map) return null;
+    const { mountCodeMap } = await import('./codemap.js');
+    return part => mountCodeMap(part, map, { el, shortDate });
+  };
+
+  const codeMapFailed = (part, slug) => {
+    const retry = el('button', { type: 'button', class: 'btn btn--primary', text: 'Retry' });
+    const message = el('div', { class: 'load-error', role: 'alert' },
+      el('h3', { text: 'The code map could not load' }),
+      el('p', { text: 'The rest of the page is not affected. Please try again in a moment.' }),
+      retry);
+    retry.addEventListener('click', async () => {
+      retry.disabled = true;
+      try {
+        const fill = await requestCodeMap(slug);
+        if (!fill) { part.remove(); return; }
+        fill(part);
+        message.remove();
+      } catch {
+        retry.disabled = false;
+      }
+    });
+    part.append(message);
+  };
+
+  const addCodeMap = async (section, slug, request) => {
+    const show = async () => {
+      const place = section.querySelector('[data-codemap-here]');
+      const part = codeMapPart();
+      try {
+        const fill = await request;
+        if (!fill) { place.remove(); return; }
+        fill(part);
+      } catch (err) {
+        console.warn('Code map could not load:', err.message);
+        codeMapFailed(part, slug);
+      }
+      place.replaceWith(part);
+    };
+    await Promise.race([show(), new Promise(done => setTimeout(done, MAP_WAIT_MS))]);
+  };
+
   const facts = project => {
     const rows = [['Role', project.role], ['Timeframe', project.timeframe], ['Tools', project.tools]]
       .filter(([, value]) => value);
@@ -385,7 +440,8 @@
       // Published highlights and the timeline replace the improvements slideshow and the problems and fixes.
       // A project without highlights keeps the older layout.
       ...(highlights.length
-        ? [highlightsPart(highlights), timelinePart(milestones, project.slug, !!changelogUrl)]
+        ? [highlightsPart(highlights), timelinePart(milestones, project.slug, !!changelogUrl),
+           el('div', { hidden: true, 'data-codemap-here': true })]           // the code map takes this place
         : []),
       showPart(processShow, '// process', `${project.title} design process`, 'Stages of the design process'),
       ...(highlights.length
@@ -422,6 +478,8 @@
     // The list is only needed for "Next project" (and when no project is named), so a failure here is not fatal
     const listRequest = getJson('/projects').catch(() => null);
     let project = null;
+    const mapRequest = slug ? requestCodeMap(slug) : null;
+    mapRequest?.catch(() => {});                       // looked at later, and only if the project shows its map
 
     if (slug) {
       project = await getJson(`/projects/${encodeURIComponent(slug)}`);
@@ -435,6 +493,9 @@
 
     if (!project) { showProject('Project not found', notFound()); return; }
     const section = projectSection(project);            // built first, so bad data shows the error message instead
+    if (section.querySelector('[data-codemap-here]')) {
+      await addCodeMap(section, project.slug, project.slug === slug ? mapRequest : requestCodeMap(project.slug));
+    }
     showProject(project.title, section, nextProject(await listRequest, project.slug));
   };
 
