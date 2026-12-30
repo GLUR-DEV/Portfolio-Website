@@ -136,7 +136,9 @@
       document.documentElement.classList.remove('lb-open');
       hideFromPage(false);
       ctrl = null;
-      if (trigger && document.contains(trigger)) trigger.focus();
+      // On phones only one picture of a pair shows, so the button that opened this may be hidden by now
+      const back = trigger && !trigger.offsetParent && target?.closest('.shot')?.querySelector('.shot__enlarge') || trigger;
+      if (back && document.contains(back)) back.focus({ preventScroll: true });
       busy = false;
     };
 
@@ -256,7 +258,10 @@
         lightbox.open({
           size: shots.length,
           index: () => index,
-          go: next => { index = (next + shots.length) % shots.length; },
+          go: next => {
+            index = (next + shots.length) % shots.length;
+            card.querySelectorAll('.shots__switch button')[index]?.click();   // phones: the page shows the same picture
+          },
           shown: () => image(index),
           picture: () => {
             const small = image(index).currentSrc || image(index).src;

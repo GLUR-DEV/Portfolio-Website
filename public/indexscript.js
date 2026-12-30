@@ -548,6 +548,7 @@
   // At most 5 projects show from 900px wide (3 below), even if more match: the wide first card plus full rows
   // of two. Each press of "See more" reveals 2 more. Changing the filter, or crossing 900px, starts again.
   const wideCardsQuery = window.matchMedia('(min-width: 900px)');
+  const phoneCardsQuery = window.matchMedia('(max-width: 600px)');   // the CSS shows 2 tags per card here, not 3
   const moreButton = moreWrap && moreWrap.querySelector('.btn--more');
   let morePresses = 0;
   const projectLimit = () => {
@@ -568,7 +569,7 @@
       const visible = matches && shown < limit;
       card.hidden = !visible;                         // hidden cards drop out of the grid
       if (visible) shown += 1;
-      placesFor(all, tags.length).forEach((t, i) => {
+      placesFor(all, phoneCardsQuery.matches ? Math.min(2, tags.length) : tags.length).forEach((t, i) => {
         tags[i].dataset.tech = t.key;
         tags[i].textContent = t.label;
       });
@@ -595,6 +596,7 @@
   const restartLimit = () => { morePresses = 0; applyFilter(); };
   applyFilter();                                         // apply the limit on load
   wideCardsQuery.addEventListener('change', restartLimit);   // and when the screen size crosses 900px
+  phoneCardsQuery.addEventListener('change', applyFilter);
 
   if (moreButton) {
     moreButton.addEventListener('click', event => {

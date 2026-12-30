@@ -210,6 +210,10 @@ export function createScene({ host, labels, model, reduceMotion, onPick, onTouch
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('pointerleave', () => hover(-1));
+  // Two fingers always belong to the map. Without this a phone can take a pinch for a scroll of the page and cancel it.
+  canvas.addEventListener('touchmove', event => {
+    if (event.touches.length > 1 && event.cancelable) event.preventDefault();
+  }, { passive: false });
   canvas.addEventListener('contextmenu', event => event.preventDefault());   // the right button moves the map
   canvas.addEventListener('wheel', event => {
     if (!full && !event.ctrlKey && !event.metaKey) { onPageScroll(); return; }

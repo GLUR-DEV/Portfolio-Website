@@ -64,6 +64,14 @@
   /* ---------- Landing page: skill pills and project cards ---------- */
 
   const MAX_CARD_TAGS = 3;
+  const MAX_CARD_TAGS_PHONE = 2;   // indexstyles.css hides the third tag at 600px and narrower
+
+  // "+2" after the tags. A card holds one count for wide screens and one for phones, and the CSS shows the right one.
+  const moreTags = (count, className) => count > 0
+    ? el('li', { class: `card__extra ${className}` },
+        el('span', { 'aria-hidden': 'true', text: `+${count}` }),
+        el('span', { class: 'visually-hidden', text: `and ${count} more` }))
+    : null;
 
   // A cover picture, or a plain grey block when there isn't one (or it fails to load)
   const cover = (project, className, eager) => {
@@ -82,7 +90,6 @@
   const card = (project, { featured = false, eager = false } = {}) => {
     // The card shows 3 technologies, but the skill filter (indexscript.js, section 5) needs all of them
     const all = project.technologies.map(({ key, label }) => ({ key, label }));
-    const extra = all.length - MAX_CARD_TAGS;
     return el('article', { class: featured ? 'card card--featured' : 'card', 'data-technologies': JSON.stringify(all) },
       cover(project, 'card__image', eager),
       el('div', { class: 'card__body' },
@@ -95,9 +102,8 @@
         el('div', { class: 'card__foot' },
           el('ul', { class: 'card__tags', 'aria-label': 'Technologies used' },
             all.slice(0, MAX_CARD_TAGS).map(t => el('li', { 'data-tech': t.key, text: t.label })),
-            extra > 0 ? el('li', { class: 'card__extra' },
-              el('span', { 'aria-hidden': 'true', text: `+${extra}` }),
-              el('span', { class: 'visually-hidden', text: `and ${extra} more` })) : null),
+            moreTags(all.length - MAX_CARD_TAGS, 'card__extra--wide'),
+            moreTags(all.length - MAX_CARD_TAGS_PHONE, 'card__extra--phone')),
           el('p', { class: 'card__cta', 'aria-hidden': 'true' }, 'View project ', el('span', { text: '→' }))))
     );
   };
@@ -232,6 +238,52 @@
           el('h3', { text: note.heading }), part(note, note.kind === 'Feedback' ? 'Problem' : 'Improvement')))));
   };
 
+  /* ---------- Shorter on phones ----------
+     At 600px and narrower the project page shows less at first: 4 lines of the description, 2 highlights and the 3
+     newest milestones, each with a button for the rest. The CSS does the hiding (projectsstyles.css, section 10), so
+     wider screens always show everything and turning the phone needs no script. */
+  const PHONE_HIGHLIGHTS = 2;
+  const PHONE_MILESTONES = 3;
+
+  // A button that opens and closes `box` (class is-open). revealed() lists what it brings into view.
+  const foldButton = (box, more, less, revealed = () => []) => {
+    const label = el('span', { text: more });
+    const button = el('button', { type: 'button', class: 'show-more', 'aria-expanded': 'false' }, label);
+    button.addEventListener('click', event => {
+      const y = window.scrollY;
+      const open = box.classList.toggle('is-open');
+      button.setAttribute('aria-expanded', String(open));
+      label.textContent = open ? less : more;
+      if (open) {
+        window.scrollTo({ top: y, behavior: 'instant' });           // the new content starts where the button was
+        const first = revealed()[0];
+        if (event.detail === 0 && first) {                          // keyboard: carry on reading from the new content
+          first.setAttribute('tabindex', '-1');
+          first.focus({ preventScroll: true });
+        }
+      } else {
+        const { top, bottom } = button.getBoundingClientRect();     // closing must not leave the visitor further down the page
+        if (top < 80 || bottom > window.innerHeight) button.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    });
+    return button;
+  };
+
+  // "Read more" shows only while the description really is cut off
+  const summaryPart = value => {
+    const summary = el('p', { class: 'project__summary', text: value });
+    const box = el('div', { class: 'project__about' }, summary);
+    const button = foldButton(box, 'Read more', 'Read less');
+    button.hidden = true;
+    const measure = () => {
+      if (!box.classList.contains('is-open')) button.hidden = summary.scrollHeight <= summary.clientHeight + 1;
+    };
+    new ResizeObserver(measure).observe(summary);
+    document.fonts?.ready.then(measure);
+    box.append(button);
+    return box;
+  };
+
   /* ---------- Highlights and timeline (only for projects whose highlights are published in the admin app) ---------- */
 
   const text = value => (typeof value === 'string' ? value.trim() : '');
@@ -251,6 +303,21 @@
     return figure;
   };
 
+  // Phones show one picture of a pair at a time, starting with After. These buttons choose which.
+  const shotSwitch = (box, h) => {
+    const buttons = [['before', 'Before', h.beforeVersion], ['after', 'After', h.version]].map(([side, word, version]) => {
+      const button = el('button', { type: 'button', 'data-side': side, 'aria-pressed': String(side === 'after') },
+        word, versionName(version) ? el('span', { text: ` ${versionName(version)}` }) : null);
+      button.addEventListener('click', () => {
+        box.dataset.show = side;
+        buttons.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+      });
+      return button;
+    });
+    box.dataset.show = 'after';
+    return el('div', { class: 'shots__switch', role: 'group', 'aria-label': 'Picture shown' }, buttons);
+  };
+
   // The Before and After pair, or a single picture. Null when there is none: the card then works as text.
   const shots = (h, onSingle) => {
     const box = el('div', { class: 'shots' });
@@ -258,11 +325,21 @@
     // A picture that will not load is taken away. Before means nothing without After, so then both go.
     const check = () => {
       if (!box.querySelector('.shot--after')) box.remove();
-      else if (!box.querySelector('.shot--before')) { box.classList.add('shots--one'); onSingle(); }
+      else if (!box.querySelector('.shot--before')) {
+        box.classList.add('shots--one');
+        box.querySelector('.shots__switch')?.remove();
+        delete box.dataset.show;
+        onSingle();
+      }
     };
     const after = shot('after', `${paired ? 'After' : 'New in'} ${versionName(h.version)}`.trim(), h.imagePath, h.imageFullPath, h.imageAlt, check);
     if (!after) return null;
     const before = shot('before', `Before ${versionName(h.beforeVersion)}`.trim(), h.beforeImagePath, h.beforeImageFullPath, h.beforeImageAlt, check);
+    if (before) {
+      box.append(shotSwitch(box, h));
+      // Fetched once After is in, so that switching to it on a phone is instant
+      after.querySelector('img').addEventListener('load', () => { before.querySelector('img').loading = 'eager'; }, { once: true });
+    }
     box.append(...[before, after].filter(Boolean));
     if (h.sampleData) box.append(el('p', { class: 'shots__note', text: 'Sample data' }));
     check();
@@ -300,10 +377,18 @@
     return card;
   };
 
-  const highlightsPart = list => el('section', { class: 'project__part' },
-    el('p', { class: 'label', 'aria-hidden': 'true', text: '// highlights' }),
-    el('h2', { class: 'heading', text: 'What changed and why' }),
-    el('div', { class: 'highlights' }, list.map(highlightCard)));
+  const highlightsPart = list => {
+    const cards = list.map(highlightCard);
+    const part = el('section', { class: 'project__part highlights-part' },
+      el('p', { class: 'label', 'aria-hidden': 'true', text: '// highlights' }),
+      el('h2', { class: 'heading', text: 'What changed and why' }),
+      el('div', { class: 'highlights' }, cards));
+    const rest = cards.slice(PHONE_HIGHLIGHTS);
+    if (rest.length) {
+      part.append(foldButton(part, `Show ${rest.length} more highlight${rest.length === 1 ? '' : 's'}`, 'Show fewer', () => rest));
+    }
+    return part;
+  };
 
   // "2026-10-19" -> "19 Oct 2026", read as a plain date so that no time zone can move it by a day
   const shortDate = iso => {
@@ -312,33 +397,41 @@
   };
 
   // Oldest first, in the order the admin app saved them. Version numbers open the version history page at that version.
-  const timelinePart = (milestones, slug, hasHistory) => milestones.length
-    ? el('section', { class: 'project__part' },
-        el('p', { class: 'label', 'aria-hidden': 'true', text: '// timeline' }),
-        el('h2', { class: 'heading', text: 'How it got here' }),
-        el('div', { class: 'history' },
-          el('div', { class: 'history__bar', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'), el('span', { text: 'history.log' })),
-          el('ol', { class: 'history__list' }, milestones.map(m => el('li', {},
-            hasHistory && text(m.version)
-              ? el('a', {
-                  class: 'history__version', target: '_blank', rel: 'noopener', text: versionName(m.version),
-                  href: `changelog.html?project=${encodeURIComponent(slug)}&version=${encodeURIComponent(text(m.version))}`,
-                  'aria-label': `${versionName(m.version)}, see what changed (opens in a new tab)`
-                })
-              : el('span', { class: 'history__version', text: versionName(m.version) }),
-            el('time', { datetime: m.date, text: shortDate(m.date) }),
-            el('p', { text: text(m.text) }))))))
-    : null;
+  const timelinePart = (milestones, slug, hasHistory) => {
+    if (!milestones.length) return null;
+    const rows = milestones.map(m => el('li', {},
+      hasHistory && text(m.version)
+        ? el('a', {
+            class: 'history__version', target: '_blank', rel: 'noopener', text: versionName(m.version),
+            href: `changelog.html?project=${encodeURIComponent(slug)}&version=${encodeURIComponent(text(m.version))}`,
+            'aria-label': `${versionName(m.version)}, see what changed (opens in a new tab)`
+          })
+        : el('span', { class: 'history__version', text: versionName(m.version) }),
+      el('time', { datetime: m.date, text: shortDate(m.date) }),
+      el('p', { text: text(m.text) })));
+    const older = rows.slice(0, -PHONE_MILESTONES);
+    const box = el('div', { class: 'history' },
+      el('div', { class: 'history__bar', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'), el('span', { text: 'history.log' })));
+    // The button sits above the list, because that is where the older versions appear
+    if (older.length) box.append(foldButton(box, 'Show full timeline', 'Show fewer', () => older));
+    box.append(el('ol', { class: 'history__list' }, rows));
+    return el('section', { class: 'project__part' },
+      el('p', { class: 'label', 'aria-hidden': 'true', text: '// timeline' }),
+      el('h2', { class: 'heading', text: 'How it got here' }),
+      box);
+  };
 
-  /* ---------- Code map (codemap.js), below the timeline ----------
+  /* ---------- Code map (codemap.js), above the highlights ----------
      Only for projects with published highlights, and only when DevAssist has published a map for them. The map file is
-     asked for together with the project, but never holds the page up for long: one that comes later is added when it
-     arrives. A project without a map gets no section; a map that fails to load gets a message with a Retry button. */
+     asked for together with the project, but never holds the page up for long: a grey shape of the same size keeps the
+     place of one that comes later, so nothing below it moves. A project without a map gets no section; a map that fails
+     to load gets a message with a Retry button. */
   const MAP_WAIT_MS = 300;
 
   const codeMapPart = () => el('section', { class: 'project__part codemap' },
     el('p', { class: 'label', 'aria-hidden': 'true', text: '// code map' }),
-    el('h2', { class: 'heading', text: 'How it fits together' }));
+    el('h2', { class: 'heading', text: 'How it fits together' }),
+    el('div', { class: 'map-wait skeleton', 'aria-hidden': 'true' }));
 
   // Resolves to a function that builds the map in a section, or null when the project has none
   const requestCodeMap = async slug => {
@@ -368,19 +461,18 @@
     part.append(message);
   };
 
-  const addCodeMap = async (section, slug, request) => {
+  const addCodeMap = async (part, slug, request) => {
     const show = async () => {
-      const place = section.querySelector('[data-codemap-here]');
-      const part = codeMapPart();
+      const shape = part.querySelector('.map-wait');
       try {
         const fill = await request;
-        if (!fill) { place.remove(); return; }
+        if (!fill) { part.remove(); return; }
         fill(part);
       } catch (err) {
         console.warn('Code map could not load:', err.message);
         codeMapFailed(part, slug);
       }
-      place.replaceWith(part);
+      shape.remove();
     };
     await Promise.race([show(), new Promise(done => setTimeout(done, MAP_WAIT_MS))]);
   };
@@ -388,8 +480,10 @@
   const facts = project => {
     const rows = [['Role', project.role], ['Timeframe', project.timeframe], ['Tools', project.tools]]
       .filter(([, value]) => value);
+    // Tools repeats the technology tags above it, so phones leave it out (unless it is all there is)
+    const repeats = term => term === 'Tools' && rows.length > 1 && project.technologies.length > 0;
     return rows.length
-      ? el('dl', { class: 'facts' }, rows.map(([term, value]) => el('div', {}, el('dt', { text: term }), el('dd', { text: value }))))
+      ? el('dl', { class: 'facts' }, rows.map(([term, value]) => el('div', { class: repeats(term) ? 'facts__tools' : null }, el('dt', { text: term }), el('dd', { text: value }))))
       : null;
   };
 
@@ -431,7 +525,7 @@
         el('div', { class: 'project__head' },
           el('p', { class: 'hero__tagline', text: 'Project' }),
           el('h1', { id: `${id}-title`, text: project.title }),
-          el('p', { text: project.summary || project.shortDescription }),
+          summaryPart(project.summary || project.shortDescription),
           el('ul', { class: 'card__tags', 'aria-label': 'Technologies used' },
             project.technologies.map(t => el('li', { 'data-tech': t.key, text: t.label }))),
           actions),
@@ -440,8 +534,7 @@
       // Published highlights and the timeline replace the improvements slideshow and the problems and fixes.
       // A project without highlights keeps the older layout.
       ...(highlights.length
-        ? [highlightsPart(highlights), timelinePart(milestones, project.slug, !!changelogUrl),
-           el('div', { hidden: true, 'data-codemap-here': true })]           // the code map takes this place
+        ? [codeMapPart(), highlightsPart(highlights), timelinePart(milestones, project.slug, !!changelogUrl)]
         : []),
       showPart(processShow, '// process', `${project.title} design process`, 'Stages of the design process'),
       ...(highlights.length
@@ -493,8 +586,9 @@
 
     if (!project) { showProject('Project not found', notFound()); return; }
     const section = projectSection(project);            // built first, so bad data shows the error message instead
-    if (section.querySelector('[data-codemap-here]')) {
-      await addCodeMap(section, project.slug, project.slug === slug ? mapRequest : requestCodeMap(project.slug));
+    const mapPart = section.querySelector('.codemap');
+    if (mapPart) {
+      await addCodeMap(mapPart, project.slug, project.slug === slug ? mapRequest : requestCodeMap(project.slug));
     }
     showProject(project.title, section, nextProject(await listRequest, project.slug));
   };

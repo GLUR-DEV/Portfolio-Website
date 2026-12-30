@@ -815,6 +815,7 @@ button.btn.btn--more { align-self: center; padding: 14px 28px; border: 1px solid
   transition: border-color 0.2s ease, color 0.2s ease;
 }
 .card__tags li.card__extra { position: relative; padding-inline: 4px; border-color: transparent; }
+.card__tags li.card__extra--phone { display: none; }      /* phones show 2 tags and their own count (section 10) */
 .card__tags li.is-match { border-color: var(--green); color: var(--green); }
 
 /* ---------- 7b. Contact ---------- */
@@ -1180,17 +1181,36 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
 /* ---------- Mobile (600px and narrower) ---------- */
 @media (max-width: 600px) {
   .container { padding-left: 20px; padding-right: 20px; }
-  [id] { scroll-margin-top: 120px; }            /* the stacked header is taller, so anchors need more room */
+  [id] { scroll-margin-top: 84px; }             /* clear of the 60px header */
 
-  /* Header: logo above the nav, both centred, tighter vertically */
+  /* Header: one slim row, logo on the left and nav on the right */
   .site-header__inner {
-    flex-direction: column;
-    justify-content: center;
-    gap: 10px;
-    padding-top: 16px;
-    padding-bottom: 16px;
+    flex-wrap: nowrap;
+    gap: 12px;
+    padding-top: 14px;
+    padding-bottom: 14px;
   }
-  .nav { justify-content: center; gap: 20px; }
+  .nav { flex-wrap: nowrap; gap: 20px; }
+
+  /* Links and buttons that look small still get about 44px to tap. ::before and ::after are partly taken by
+     underlines, dots, arrows and envelopes, so each uses the one that is free. */
+  .site-header .logo,
+  .social a,
+  .pill,
+  .work__clear { position: relative; }
+  .site-header .logo::after,
+  .nav a::before,
+  .social a[target="_blank"]::before,
+  .social a[href^="mailto:"]::after,
+  .pill:not(.pill--more)::after,
+  .pill--more::before,
+  .work__clear::after { content: ""; position: absolute; inset: -5px 0; }
+  .site-header .logo::after { inset: -8px 0; }
+  .nav a::before { inset: -9px -8px; }
+  .social a[target="_blank"]::before,
+  .social a[href^="mailto:"]::after { inset: -7px 0; }
+  .work__clear::after { inset: -9px -8px; }
+  .pill.pill--more::before { display: block; width: auto; height: auto; margin: 0; }
 
   .logo img { height: 28px; }
   .site-footer .logo img { height: 22px; }
@@ -1204,7 +1224,7 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
   }
   .hero__tagline { margin-bottom: 12px; }
   .hero h1 { margin-bottom: 16px; }
-  .hero__summary { margin: 0 auto 24px; }
+  .hero__summary { margin: 0 auto 24px; font-size: 17px; }
   .hero__actions,
   .hero .social { justify-content: center; }
   .hero .social { margin-top: 20px; }
@@ -1229,7 +1249,7 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
     text-align: center;
   }
   .site-footer .logo { display: block; margin-bottom: 4px; }
-  .site-footer .social { justify-content: center; gap: 8px 20px; }
+  .site-footer .social { justify-content: center; gap: 12px 20px; }
   .site-footer .social a { overflow-wrap: anywhere; }   /* a long email address can't push the page wider */
 
   /* Smaller gaps between sections (the desktop spacing is too generous on a phone) */
@@ -1240,6 +1260,13 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
   .label   { font-size: 13px; }
   .heading { margin-bottom: 16px; }
   .card__body { padding: 18px 20px 20px; }
+  .card p { font-size: 15px; }
+  /* Two tags and the count on one line, "View project" on the next */
+  .card .card__tags { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; }
+  .card .card__tags li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .card__tags li:nth-child(3),
+  .card .card__tags li.card__extra--wide { display: none; }
+  .card .card__tags li.card__extra--phone { display: block; flex: none; }
   .cards   { gap: 18px; }
   .about__text p { font-size: 17px; }
   .about__facts { padding: 20px; }
@@ -1247,7 +1274,7 @@ button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
   .skeleton--card { height: 380px; }
   .pills   { gap: 8px; }
   .contact__grid { gap: 20px; }
-  .contact__lead { margin-bottom: 16px; }
+  .contact__lead { margin-bottom: 16px; font-size: 17px; }
 }
 
 /* Respect users who prefer no motion: every transition and animation above is switched off.

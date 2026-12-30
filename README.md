@@ -8,7 +8,7 @@ There is no framework and no build step. The `public/` folder is the site, and t
 
 - **Landing page** with an animated hero and floating code windows, a featured project and project cards with a skill filter, an About section with a short fact list, a contact form and an animated lava-lamp background drawn on `<canvas>`.
 - **Motion that respects you.** The hero, project cards, skill pills and contact section each animate in once per page load, and every animation is switched off for visitors who prefer reduced motion. See [Motion and interaction](#motion-and-interaction).
-- **One shared project page** (`projects.html?project=<slug>`) that shows whichever project the address names: the finished cover beside the title, a strip of key facts (role, timeframe, tools), up to five highlights with before and after pictures, a timeline, a 3D map of the project's code, a design-process slideshow, a link to the next project and two optional buttons: **Go to live site** and **See version history**.
+- **One shared project page** (`projects.html?project=<slug>`) that shows whichever project the address names: the finished cover beside the title, a strip of key facts (role, timeframe, tools), a 3D map of the project's code, up to five highlights with before and after pictures, a timeline, a design-process slideshow, a link to the next project and two optional buttons: **Go to live site** and **See version history**.
 - **Link previews per project.** The Worker writes each project's title, description and cover into the page's `<head>`, so shared links show that project.
 - **3D code map** of the files, classes and links in a project, which visitors can turn, search and look inside. See [Code map](#code-map).
 - **Slideshows** that move only when the visitor moves them, with arrows, stage buttons, arrow/Home/End keys, swipe and an enlarged (lightbox) view.
@@ -54,7 +54,7 @@ public/                  The website (the only public folder)
   content.js             Fetches content from /api and builds the cards, pills and project page
   indexscript.js         Header, code windows, scroll-in animations, hero entrance, skill pills, nav highlight, skill filter, contact form, lava lamp
   projectsscript.js      Slideshows, highlight pictures, enlarged-picture view
-  codemap.js             Code map: window, details, search, list view, phone view
+  codemap.js             Code map: window, details, search, list view, full screen
   codemapscene.js        Code map: the 3D drawing, loaded only when it is needed
   codemap.css            Code map styles
   vendor/                Three.js 0.188.0 (MIT), used by the code map
@@ -77,6 +77,7 @@ wrangler.toml            Worker, assets, D1, email and variable configuration
 - **Project addresses.** `projects.html?project=<slug>` shows one project. Old links such as `?project=one` map to `project-one`, and an unknown name shows "Project not found".
 - **Version history.** A project whose saved content names a changelog container shows a **See version history** button that opens `changelog.html?project=<slug>`. That page asks the Worker (`/api/changelog/<slug>`) for the project's changelog files, one per version. Adding `&version=1.5.20` opens the page at that version.
 - **Highlights and timeline.** A project whose highlights are published in the admin app shows **What changed and why** and **How it got here** in place of the improvements slideshow and the problems and fixes. Other projects keep the older layout. The first highlight is full width, the rest go two to a row in the admin app's order, and an odd one out takes the full row. A picture opens the whole screen, where the arrows swap Before and After. One that cannot load is removed, and the card still works as text. Timeline version numbers open the version history at that version.
+- **Phones (600px and narrower)** show less at first: four lines of the description with **Read more**, two highlights with **Show 3 more highlights**, and the three newest timeline entries with **Show full timeline**. Before and After share one place, with buttons to switch between them. The Tools fact is left out because it repeats the technology tags. The CSS does the hiding, so wider screens always show everything (`projectsstyles.css`, section 10; the buttons are built in `content.js`).
 - **Problems and fixes** (projects without highlights). Feedback and Improved notes with the same heading (ignoring capitals) are shown side by side as Problem and Fix. A note without a partner gets its own box, so matching the headings in the admin app pairs them up.
 - **Next project.** Each project page ends with a card for the next project in the admin app's order, going back to the first after the last.
 - **Images.** The header and footer logos (a smaller version on phones), the favicon and project screenshots are served from Azure Blob storage, not from this repository.
@@ -95,22 +96,22 @@ All of this lives in `indexscript.js` and `indexstyles.css` (the file headers li
   - **Under 800px:** one C# window sits under the hero text with the same look, no dragging or connectors, and its code is typed out.
   - **Never scrolls sideways.** The window measures its own width (a container query on `.code-stack`) and scales its font to fit the longest line. When even the smallest comfortable size would not fit, window 1 swaps to a short 3-line snippet.
   - The windows are `aria-hidden` and dragging is pointer-only, because they hold nothing that is not also in the skill filter.
-- **Project cards.** Each card shows its whole 16:10 cover, up to three skill tags and a "+2" style count for the rest. On hover it lifts and gains a soft green edge.
+- **Project cards.** Each card shows its whole 16:10 cover, up to three skill tags (two on phones) and a "+2" style count for the rest. On hover it lifts and gains a soft green edge.
 - **Skill pills.** They rise and fade in one after another. Hovering (with a mouse) opens a green dot and grows the pill slightly. A selected pill always shows the dot, and on touch screens the dot shows on selected pills only. Pills are a little smaller under 550px.
   - **"More".** The filter keeps to one row. If the pills don't fit, a "More" pill takes the place of the last one that does, and pressing it shows the rest below (it becomes "Less"). It re-measures on resize, rotation and font load. It is a plain button, not a filter. A selected pill that is hidden behind it still filters the projects.
-  - **Filtering.** Selecting pills shows a card when any of the project's technologies matches a selected pill, not only the three tags shown on the card. A selected technology that is not one of those three takes one of the tag places while it stays selected. **Clear filter** unselects everything. A skill that no published project uses gets no pill.
+  - **Filtering.** Selecting pills shows a card when any of the project's technologies matches a selected pill, not only the tags shown on the card. A selected technology that is not one of those takes one of the tag places while it stays selected. **Clear filter** unselects everything. A skill that no published project uses gets no pill.
 - **Contact section.** The label, intro, links, form panel and each field play an entrance sequence when the section scrolls into view; at 900px and narrower the links move under the form and animate in last. While someone types, the panel gets a faint green edge, the active label turns green, the message label shows a live "0 / 5000" counter, and the send button lifts and slides in a paper plane, with a disabled state while sending.
 - **Lava lamp.** Canvas metaballs. On screens wider than 1440px two canvases fill the empty page margins. At 1440px and narrower, where the margins are too small, one full-page canvas sits behind the content, dimmed and darkened so text and panels keep their contrast.
 
 ## Code map
 
-Projects with published highlights show **How it fits together** below the timeline, once a code map has been published for them. Every dot is a source file, grouped by folder and coloured by language; every line is a link between two files.
+Projects with published highlights show **How it fits together** above the highlights, once a code map has been published for them. Every dot is a source file, grouped by folder and coloured by language; every line is a link between two files.
 
 - **Where it comes from.** The DevAssist extension's **Generate Code Map** command reads a repository's last commit, works out the links and the 3D positions, and publishes `<slug>.json` to the `codemaps` container. The Worker reads it from `CODEMAP_BASE`. `.devassist/codemap.json` holds the links DevAssist can't find by itself, such as pages that call the Worker.
 - **Using it.** Drag to turn, right-drag to move, and use Ctrl (or ⌘) + scroll or the buttons to zoom; plain scrolling always moves the page. Clicking a file moves in on it, fans out up to 12 of its classes and functions, and opens its details with a link to that exact commit on GitHub. Search finds files, classes and functions, and the legend shows only the chosen languages.
-- **Phones and tablets** show a still picture. **Explore the map** opens the live map in full screen.
+- **Phones and tablets** have the same live map in the page. A sideways drag turns it, a pinch zooms, a tap opens a file, and an up or down swipe still scrolls the page. The full screen button gives it the whole screen, where a drag turns it in every direction.
 - **List view** holds the same files and links as text. It works by keyboard and screen reader, and is used automatically when the browser has no WebGL.
-- **Loading.** The map file loads with the page. Three.js (about 200 KB compressed) loads only when the map is near the screen, or on tap. Nothing is drawn while the map is off screen. Reduced motion turns off the entrance, the slow spin, the camera glide and the moving dots.
+- **Loading.** The map file loads with the page. Three.js (about 200 KB compressed) loads only when the map is near the screen, on phones as well. A grey shape keeps the map's place until its file arrives, so the highlights below do not move. Nothing is drawn while the map is off screen. Reduced motion turns off the entrance, the slow spin, the camera glide and the moving dots.
 - **No map, or a failure.** A project without a map shows no section. If loading fails, the section shows a message with a Retry button and the rest of the page is not affected.
 - **Updating Three.js.** Download `three.module.min.js` and `three.core.min.js` for one version from `https://cdn.jsdelivr.net/npm/three@<version>/build/`, and save the second as `three.core.js`, the name the first one looks for.
 

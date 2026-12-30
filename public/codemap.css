@@ -4,17 +4,18 @@
    1. Window     2. Drawing and names     3. Details panel     4. List view     5. Phones and tablets, full screen
    ========================================================== */
 
-/* ---------- 1. Window (the same look as the timeline above it) ---------- */
+/* ---------- 1. Window (the same look as the timeline further down) ---------- */
 .map {
   position: relative;
   display: flex;
   flex-direction: column;
-  height: clamp(440px, calc(100vh - 170px), 680px);     /* fits under the sticky header */
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
+.map,
+.map-wait { height: clamp(440px, calc(100vh - 170px), 680px); }     /* fits under the sticky header. .map-wait keeps its place while it loads */
 .map [hidden] { display: none; }
 .map__bar,
 .map__foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 18px; background: var(--bg-deep); font-family: var(--font-mono); font-size: 13px; color: var(--text-muted); }
@@ -181,16 +182,14 @@
 .map__note { margin: 0 0 16px; color: var(--text-muted); }
 
 /* ---------- 5. Phones and tablets, full screen ---------- */
-.map-still { overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); }
-.map-still__picture { display: block; width: 100%; height: clamp(260px, 60vw, 420px); }
-.map-still__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 20px 20px; border-top: 1px solid var(--border); }
-.map-still__foot p { margin: 0; color: var(--text-muted); }
-
 .map-dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--text); }
 .map-dialog::backdrop { background: var(--bg); }
 .map-dialog .map { height: 100%; min-height: 0; border: 0; border-radius: 0; }
 
 @media (max-width: 700px) {
+  /* In the page: about 60% of the screen, so there is always some page beside it to scroll by */
+  .map,
+  .map-wait { height: clamp(420px, 60vh, 560px); height: clamp(420px, 60svh, 560px); }
   .map__bar { padding-left: 12px; }
   .map__bar > i,
   .map__name { display: none; }
@@ -203,7 +202,25 @@
   /* The details slide up from the bottom, and the map keeps the rest */
   .map__body { flex-direction: column; }
   .map__panel { width: auto; height: 46%; border-left: 0; border-top: 1px solid var(--border); animation: map-panel 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  .map__legend button { padding: 7px 10px; }
+  .map__legend { row-gap: 8px; }
+  .map__legend button { position: relative; padding: 7px 10px; }
+  .map__legend button::after { content: ""; position: absolute; inset: -5px 0; }      /* 44px to tap */
+  /* In the page the zoom buttons float over the map, so the languages fit in fewer rows and the drawing gets the height */
+  .map__home .map__foot { position: relative; padding: 6px 8px; }
+  .map__home .map__legend { column-gap: 0; }
+  .map__home .map__legend button { padding-inline: 9px; }
+  .map__home .map__legend i { margin-right: 6px; }
+  .map__home .map__zoom { position: absolute; right: 8px; bottom: calc(100% + 8px); flex-direction: column; background: rgba(22, 25, 24, 0.7); border-radius: var(--radius-sm); }
+  /* While details are open in the page, the languages and zoom make room for them */
+  .map__home .has-panel .map__foot { display: none; }
+  .map__home .map__panel { height: 55%; }
+  .map__home .map__panel,
+  .map__home .map__list { overscroll-behavior: auto; }     /* at the end of a list the page scrolls on */
+}
+/* A phone on its side */
+@media (max-height: 500px) {
+  .map,
+  .map-wait { height: max(280px, calc(100vh - 90px)); }
 }
 @keyframes map-panel { from { transform: translateY(60%); opacity: 0; } }
 

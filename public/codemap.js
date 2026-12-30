@@ -3,9 +3,11 @@
    content.js loads this file when a project has a map, and hands it the map that DevAssist published:
    { version, commit, repository, folders, files, links }. See "Code map" in the README.
    Sections:
-   1. Reading the map        2. Still picture (phones and tablets)     3. Details panel
-   4. List view              5. Search                                 6. Languages, zoom and full screen
-   7. Loading the 3D scene (codemapscene.js and Three.js), only when the map is near the screen or opened
+   1. Reading the map        2. Details panel        3. List view        4. Search
+   5. Languages, zoom and full screen
+   6. Loading the 3D scene (codemapscene.js and Three.js), only when the map is near the screen or opened
+   The live map is in the page on every device. On touch screens a sideways drag turns it and an up or down swipe still
+   scrolls the page (codemapscene.js, section 3).
    Without WebGL the list view takes over. It holds the same files and links, and works by keyboard.
    All names come from the map file and are added as text, never as HTML.
    ========================================================== */
@@ -24,7 +26,7 @@ const LINK_WORDS = { import: 'imports', inherit: 'builds on', page: 'links to', 
 const MAX_RESULTS = 8;
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const tapToOpen = window.matchMedia('(max-width: 600px), (pointer: coarse)');   // dragging the map here would block scrolling
+const touchScreen = window.matchMedia('(pointer: coarse)');
 
 const icon = inner => {
   const box = document.createElement('template');
@@ -71,39 +73,6 @@ function readMap(map) {
   };
 }
 
-/* ---------- 2. Still picture ----------
-   Shown instead of the live map on phones and tablets. A plain 2D drawing, so nothing has to be downloaded for it. */
-function drawStill(canvas, model) {
-  const width = canvas.clientWidth, height = canvas.clientHeight;
-  if (!width) return;
-  const ratio = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = width * ratio;
-  canvas.height = height * ratio;
-  const g = canvas.getContext('2d');
-  g.scale(ratio, ratio);
-  const spot = ([x, y, z]) => {
-    const a = x * Math.cos(0.5) + z * Math.sin(0.5), b = z * Math.cos(0.5) - x * Math.sin(0.5);
-    const c = y * Math.cos(0.3) - b * Math.sin(0.3), depth = y * Math.sin(0.3) + b * Math.cos(0.3);
-    const k = Math.min(width, height) / 205 * (320 / (320 + depth));
-    return { x: width / 2 + a * k, y: height / 2 - c * k, k, depth };
-  };
-  for (const f of model.folders) {
-    const p = spot(f.pos), r = f.radius * p.k * 1.3;
-    const haze = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-    haze.addColorStop(0, 'rgba(127, 184, 150, 0.2)');
-    haze.addColorStop(1, 'rgba(127, 184, 150, 0)');
-    g.fillStyle = haze;
-    g.fillRect(p.x - r, p.y - r, r * 2, r * 2);
-  }
-  const spots = model.files.map(f => ({ ...spot(f.pos), f }));
-  g.strokeStyle = 'rgba(169, 178, 173, 0.28)';
-  for (const { from, to } of model.pairs) { g.beginPath(); g.moveTo(spots[from].x, spots[from].y); g.lineTo(spots[to].x, spots[to].y); g.stroke(); }
-  for (const s of spots.sort((a, b) => b.depth - a.depth)) {
-    g.fillStyle = s.f.language.colour;
-    g.beginPath(); g.arc(s.x, s.y, Math.max(2, (1.4 + Math.sqrt(s.f.degree) * 0.6) * s.k), 0, 7); g.fill();
-  }
-}
-
 /* ---------- The map ---------- */
 export function mountCodeMap(section, map, { el, shortDate }) {
   const model = readMap(map);
@@ -114,7 +83,7 @@ export function mountCodeMap(section, map, { el, shortDate }) {
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const summary = `${plural(model.files.length, 'file')} in ${plural(model.folders.length, 'folder')}, with ${plural(model.pairs.length, 'link')} between them`;
 
-  /* Frame: a small window like the timeline above it */
+  /* Frame: a small window like the timeline further down */
   const search = el('input', {
     class: 'map__search', type: 'text', placeholder: 'Find a file', 'aria-label': 'Find a file, class or function', autocomplete: 'off', spellcheck: 'false',
     role: 'combobox', 'aria-expanded': 'false', 'aria-autocomplete': 'list', 'aria-controls': 'map-results'
@@ -153,7 +122,7 @@ export function mountCodeMap(section, map, { el, shortDate }) {
     el('div', { class: 'map__foot' }, legend, version ? el('p', { class: 'map__version', text: version }) : null, zoom),
     status);
 
-  /* ---------- 3. Details panel ---------- */
+  /* ---------- 2. Details panel ---------- */
   const fileButton = (file, note) => {
     const dot = el('i', { 'aria-hidden': 'true' });
     dot.style.background = file.language.colour;
@@ -210,7 +179,7 @@ export function mountCodeMap(section, map, { el, shortDate }) {
     select(null);
   });
 
-  /* ---------- 4. List view ---------- */
+  /* ---------- 3. List view ---------- */
   const fillList = () => {
     const folders = model.folders.map((folder, i) => {
       const files = model.files.filter(f => f.folder === i && (!filter.size || filter.has(f.language)));
@@ -235,7 +204,7 @@ export function mountCodeMap(section, map, { el, shortDate }) {
   };
   listBtn.addEventListener('click', () => { showList(!asList); if (!asList) load(); });
 
-  /* ---------- 5. Search ---------- */
+  /* ---------- 4. Search ---------- */
   let matches = [], active = -1;
   const closeResults = () => {
     results.hidden = true;
@@ -291,7 +260,7 @@ export function mountCodeMap(section, map, { el, shortDate }) {
     event.preventDefault();
   });
 
-  /* ---------- 6. Languages, zoom and full screen ---------- */
+  /* ---------- 5. Languages, zoom and full screen ---------- */
   function applyFilter() {
     if (asList) fillList();
     scene?.filter(filter.size ? new Set(model.files.filter(f => filter.has(f.language)).map(f => f.id)) : null);
@@ -302,7 +271,7 @@ export function mountCodeMap(section, map, { el, shortDate }) {
 
   // Full screen is a dialog that borrows the whole window, so the drawing and the choice stay as they are. (The browser's
   // own full screen mode is not available everywhere on phones.)
-  const home = el('div', { class: 'map__home' });
+  const home = el('div', { class: 'map__home' }, frame);
   const dialog = el('dialog', { class: 'map-dialog', 'aria-label': 'Code map' });
   const setFullButton = on => {
     fullBtn.replaceChildren(icon(ICONS[on ? 'close' : 'full']));
@@ -323,30 +292,16 @@ export function mountCodeMap(section, map, { el, shortDate }) {
     document.documentElement.classList.remove('lb-open');
     setFullButton(false);
     scene?.setFull(false);
-    place();
+    home.append(frame);
     home.style.minHeight = '';
-    (tapToOpen.matches ? openBtn : fullBtn).focus({ preventScroll: true });
+    fullBtn.focus({ preventScroll: true });
   });
   dialog.addEventListener('cancel', event => { if (selected || !results.hidden) event.preventDefault(); });
   fullBtn.addEventListener('click', () => (dialog.open ? dialog.close() : openFull()));
 
-  // Phones and tablets: a still picture and a button, and the map itself only in full screen
-  const still = el('canvas', { class: 'map-still__picture', 'aria-hidden': 'true' });
-  const openBtn = el('button', { type: 'button', class: 'btn btn--primary', text: 'Explore the map' });
-  openBtn.addEventListener('click', openFull);
-  const stillCard = el('div', { class: 'map-still' }, still, el('div', { class: 'map-still__foot' }, el('p', { text: `${summary}.` }), openBtn));
-
-  function place() {
-    if (dialog.open) return;
-    home.replaceChildren(tapToOpen.matches ? stillCard : frame);
-    if (tapToOpen.matches) drawStill(still, model);
-  }
-  tapToOpen.addEventListener('change', place);
-  new ResizeObserver(() => { if (still.isConnected) drawStill(still, model); }).observe(home);
-
-  /* ---------- 7. Loading the 3D scene ---------- */
+  /* ---------- 6. Loading the 3D scene ---------- */
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || '');
-  const firstHint = () => (tapToOpen.matches ? 'Drag to turn, pinch to zoom, tap a file' : 'Drag to turn, click a file to look inside');
+  const firstHint = () => (touchScreen.matches ? 'Drag to turn, pinch to zoom, tap a file' : 'Drag to turn, click a file to look inside');
   let hintTimer = 0;
   const showHint = (text, ms) => {
     clearTimeout(hintTimer);
@@ -381,16 +336,14 @@ export function mountCodeMap(section, map, { el, shortDate }) {
     return loading;
   }
 
-  place();
   section.append(home, dialog);
-  if (tapToOpen.matches) drawStill(still, model);
   // Starts downloading a little before the map scrolls into view
   if ('IntersectionObserver' in window) {
     const near = new IntersectionObserver(entries => {
-      if (!entries.some(e => e.isIntersecting) || !frame.isConnected || tapToOpen.matches) return;
+      if (!entries.some(e => e.isIntersecting) || !frame.isConnected) return;
       near.disconnect();
       load();
     }, { rootMargin: '500px' });
     near.observe(home);
-  } else if (!tapToOpen.matches) load();
+  } else load();
 }
